@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Countdown } from "@/components/auctions/countdown";
 import { Gallery } from "@/components/auctions/gallery";
+import { WatchLive } from "@/components/auctions/watch-live";
 import { getDictionary } from "@/lib/i18n";
+import { liveSession } from "@/lib/live";
 import { listLots } from "@/lib/lots";
 import { listAuctionMedia } from "@/lib/media";
 import { getPublic } from "@/lib/public";
@@ -14,8 +16,10 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
   await connection();
   const { lang, id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const auction = await getPublic(Number(id), (await getUser())?.id);
+  const user = await getUser();
+  const auction = await getPublic(Number(id), user?.id);
   if (!auction) notFound();
+  const broadcast = await liveSession(auction.id);
 
   const d = getDictionary(lang);
   const t = d.public;
@@ -33,6 +37,7 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
       <h1 className="mt-6 break-words font-display text-4xl">{auction.title}</h1>
       <p className="mt-2 text-muted">{date.format(auction.startsAt)} · {auction.location}</p>
       <div className="mt-3"><Countdown start={auction.startsAt.getTime()} end={auction.endsAt.getTime()} t={t} /></div>
+      {broadcast && <WatchLive auctionId={auction.id} lang={lang} signedIn={user !== null} />}
       <p className="mt-5 whitespace-pre-line break-words">{auction.description}</p>
       <Gallery items={media} title={auction.title} />
 

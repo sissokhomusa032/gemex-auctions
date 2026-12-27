@@ -26,6 +26,26 @@ export async function activeSessionId(userId: number) {
   return rows[0] ? Number(rows[0].id) : null;
 }
 
+// The broadcast that viewers of a published auction can join right now.
+export async function liveSession(auctionId: number) {
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    `SELECT s.id, s.room_name FROM live_sessions s JOIN auctions a ON a.id = s.auction_id
+     WHERE a.id = ? AND s.status = 'live' AND s.deleted_at IS NULL AND a.published_at IS NOT NULL AND a.deleted_at IS NULL
+     ORDER BY s.id DESC LIMIT 1`, [auctionId]);
+  return rows[0] ? { id: Number(rows[0].id), room: String(rows[0].room_name) } : null;
+}
+
+// Watch only. The identity differs from the auctioneer's, so joining never disconnects the broadcast.
+export async function viewerToken(auctionId: number, user: { id: number; name: string }) {
+  const session = await liveSession(auctionId);
+  if (!session) return { error: "closed" as const };
+  const config = livekitConfig();
+  if (!config) return { error: "failed" as const };
+  const token = new AccessToken(config.apiKey, config.apiSecret, { identity: `viewer-${user.id}`, name: user.name, ttl: "2h" });
+  token.addGrant({ roomJoin: true, room: session.room, canPublish: false, canSubscribe: true, canPublishData: false });
+  return { url: config.url, token: await token.toJwt() };
+}
+
 // Resumes the active session, or creates one. The unique key stops duplicates.
 export async function openSession(auctionId: number, userId: number): Promise<number | null> {
   const pool = getPool();
