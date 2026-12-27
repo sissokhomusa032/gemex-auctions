@@ -1,5 +1,6 @@
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
+import { get } from "@vercel/blob";
 import { getAuctioneer } from "@/lib/auctions";
 import { findMedia } from "@/lib/media";
 
@@ -27,6 +28,13 @@ export async function GET(request: Request, { params }: RouteContext<"/api/media
     "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache",
   });
   if (partial) headers.set("Content-Range", `bytes ${start}-${end}/${media.size}`);
-  const stream = Readable.toWeb(createReadStream(media.file, { start, end })) as ReadableStream;
+  // Older files are in storage/; newer ones are in the public Blob store.
+  let stream: ReadableStream;
+  if (existsSync(media.file)) stream = Readable.toWeb(createReadStream(media.file, { start, end })) as ReadableStream;
+  else {
+    const blob = await get(media.name, { access: "public", useCache: !partial, headers: partial ? { range: `bytes=${start}-${end}` } : undefined });
+    if (!blob?.stream) return new Response(null, { status: 404 });
+    stream = blob.stream;
+  }
   return new Response(stream, { status: partial ? 206 : 200, headers });
 }

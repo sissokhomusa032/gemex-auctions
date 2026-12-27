@@ -1,8 +1,10 @@
+import { del } from "@vercel/blob";
+import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getAuction, getAuctioneer } from "@/lib/auctions";
 import { getLot } from "@/lib/lots";
-import { addPart } from "@/lib/media";
+import { isFileName, isRecorded, maxSize, mimeOf, saveUpload } from "@/lib/media";
 
-// Receives a large file in small pieces.
+// Gives the browser a short-lived token to upload to Blob, then records the finished file.
 export async function POST(request: Request) {
   // Refuse requests sent from another website.
   const origin = request.headers.get("origin");
@@ -10,26 +12,39 @@ export async function POST(request: Request) {
   const user = await getAuctioneer();
   if (!user) return new Response(null, { status: 403 });
 
-  const query = new URL(request.url).searchParams;
-  const number = (name: string) => (/^\d{1,12}$/.test(query.get(name) ?? "") ? Number(query.get(name)) : -1);
-  const upload = query.get("upload") ?? "";
-  const auctionId = number("auction");
   // No lot means this is the auction banner.
-  const lotId = query.get("lot") ? number("lot") : null;
-  const offset = number("offset");
-  const total = number("total");
-  if (!/^[0-9a-f-]{36}$/.test(upload) || offset < 0 || total <= 0) return new Response(null, { status: 400 });
-  if (!(await getAuction(auctionId, user.id)) || (lotId !== null && !(await getLot(auctionId, lotId, "en")))) {
-    return new Response(null, { status: 404 });
-  }
+  const owns = async (auctionId: number, lotId: number | null) =>
+    Number.isSafeInteger(auctionId) && auctionId > 0
+    && Boolean(await getAuction(auctionId, user.id))
+    && (lotId === null || Boolean(await getLot(auctionId, lotId, "en")));
 
-  const data = Buffer.from(await request.arrayBuffer());
-  if (data.length > 5 * 1024 * 1024) return new Response(null, { status: 413 });
   try {
-    const result = await addPart({ upload, offset, total, auctionId, lotId, userId: user.id }, data);
-    return new Response(null, { status: result === "invalid" ? 400 : 200 });
+    const body = await request.json();
+
+    if (body?.type === "save") {
+      const { name, auctionId, lotId } = body as { name: string; auctionId: number; lotId: number | null };
+      if (!isFileName(name) || !(await owns(auctionId, lotId))) return new Response(null, { status: 404 });
+      const saved = await saveUpload(name, auctionId, lotId, user.id);
+      // Only a rejected new file is deleted; a file already in use is never touched.
+      if (saved === "invalid") await del(name).catch(() => {});
+      return new Response(null, { status: saved === "done" ? 200 : 400 });
+    }
+
+    const result = await handleUpload({
+      request,
+      body: body as HandleUploadBody,
+      onBeforeGenerateToken: async (pathname, clientPayload) => {
+        const { auctionId, lotId } = JSON.parse(clientPayload ?? "{}") as { auctionId: number; lotId: number | null };
+        const mime = mimeOf(pathname);
+        if (!mime || (lotId === null && !mime.startsWith("image/")) || !(await owns(auctionId, lotId)) || await isRecorded(pathname)) {
+          throw new Error("Upload refused");
+        }
+        return { allowedContentTypes: [mime], maximumSizeInBytes: maxSize(mime), addRandomSuffix: false };
+      },
+    });
+    return Response.json(result);
   } catch (error) {
-    console.error("Upload failed:", (error as { code?: string }).code);
-    return new Response(null, { status: 500 });
+    console.error("Upload failed:", (error as Error).message);
+    return new Response(null, { status: 400 });
   }
 }
