@@ -41,5 +41,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# uploaded photos and videos
-/storage/
+# uploaded photos and videos are committed; unfinished uploads are not
+/storage/tmp/
