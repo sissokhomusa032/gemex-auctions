@@ -1,0 +1,68 @@
+{
+  "studio": { "back": "Rudi kwenye minada yangu", "ready": "Tayari", "live": "MUBASHARA", "paused": "Imesitishwa", "completed": "Imekamilika", "cancelled": "Imeghairiwa", "offline": "Haurushi", "connecting": "Inaunganisha", "connected": "Imeunganishwa", "reconnecting": "Inaunganisha tena", "turnOn": "Washa kamera na maikrofoni", "start": "Anza kikao", "resume": "Endelea kurusha", "pause": "Sitisha", "end": "Maliza kikao", "confirmEnd": "Ndiyo, maliza kikao", "cancel": "Ghairi", "cameraOn": "Washa kamera", "cameraOff": "Zima kamera", "micOn": "Washa maikrofoni", "micOff": "Zima maikrofoni", "viewers": "Watazamaji", "permission": "Ruhusu kamera na maikrofoni kwenye kivinjari, kisha ujaribu tena.", "config": "Mipangilio ya LiveKit haipo kwenye seva.", "closed": "Kikao hiki kimeshafungwa.", "failed": "Imeshindwa kuunganisha. Jaribu tena." },
+  "public": { "title": "Minada ijayo", "empty": "Bado hakuna minada.", "ended": "Umeisha", "live": "Unaendelea sasa", "days": "siku", "hours": "saa", "minutes": "dakika", "seconds": "sekunde", "price": "Bei ya kuanzia", "mailSubject": "Kikumbusho cha mnada:", "mailBody": "Mnada huu unaanza hivi karibuni." },
+  "status": { "error": "Hitilafu imetokea.", "retry": "Jaribu tena", "missing": "Ukurasa haupatikani.", "home": "Nenda mwanzo" },
+  "dashboard": { "home": "Dashibodi", "auctions": "Minada yangu", "live": "Vikao mubashara", "products": "Bidhaa na katalogi", "attendees": "Wahudhuriaji", "analytics": "Takwimu na ripoti", "notifications": "Arifa", "settings": "Wasifu na mipangilio", "soon": "Inakuja", "collapse": "Fungua au funga menyu ya pembeni", "total": "Jumla ya minada", "upcoming": "Ijayo", "past": "Iliyopita", "draft": "Rasimu", "gems": "Loti za mnada", "schedule": "Ratiba ijayo", "activity": "Minada kwa mwezi", "status": "Mgawanyo wa hali", "recent": "Iliyoongezwa karibuni", "empty": "Bado hakuna cha kuonyesha.", "pending": "Itapatikana baada ya kuongeza ufuatiliaji wa vikao na mahudhurio.", "comingSoon": "Inakuja hivi karibuni", "comingSoonText": "Bado tunatengeneza ukurasa huu. Tafadhali rudi baadaye.", "groupMain": "Muhtasari", "groupAuctions": "Minada", "groupInsights": "Takwimu", "groupAccount": "Akaunti", "soonAlert": "Minada inayoanza ndani ya saa 24" },
+  "common": { "brand": "GemEx Auctions", "language": "Lugha", "home": "Mwanzo", "tagline": "Minada ya vito kutoka Tanzania.", "location": "Tanzania", "register": "Jisajili", "login": "Ingia", "logout": "Toka", "menu": "Menyu" },
+  "email": { "subject": "Namba yako ya GemEx Auctions", "body": "Tumia namba hii kuthibitisha barua pepe yako:", "expiry": "Itaisha baada ya dakika 10. Kama hukujisajili, puuza barua hii." },
+  "auth": {
+    "registerTitle": "Fungua akaunti yako", "create": "Fungua akaunti",
+    "fields": { "name": "Jina kamili", "phone": "Namba ya simu", "email": "Barua pepe", "nida": "Namba ya NIDA (tarakimu 20)", "password": "Nenosiri" },
+    "terms": "Nakubali masharti, pamoja na uwezekano wa hatua za kisheria kwa kutolipa au udanganyifu.", "truth": "Nathibitisha kuwa taarifa zangu ni za kweli.",
+    "termsLink": "Masharti", "privacyLink": "Faragha",
+    "verifyTitle": "Thibitisha barua pepe", "verifyText": "Weka namba ya tarakimu 6 tuliyotuma kwenye barua pepe yako.", "code": "Namba", "verify": "Thibitisha", "resend": "Tuma namba mpya",
+    "resendIn": "Tuma namba mpya baada ya",
+    "goLogin": "Ingia",
+    "show": "Onyesha nenosiri", "hide": "Ficha nenosiri",
+    "rules": { "length": "Angalau herufi 8", "upper": "Herufi kubwa moja", "lower": "Herufi ndogo moja", "number": "Namba moja", "symbol": "Alama moja, kama @ au #" },
+    "sent": "Namba mpya imetumwa.", "verified": "Barua pepe yako imethibitishwa.",
+    "errors": {
+      "name": "Weka jina lako kamili.", "phone": "Weka namba sahihi ya simu.", "email": "Weka barua pepe sahihi.", "nida": "NIDA lazima iwe na tarakimu 20.", "password": "Nenosiri lako halijatimiza masharti.", "consent": "Weka alama kwenye visanduku vyote viwili.",
+      "tooMany": "Akaunti mpya ni nyingi mno. Jaribu baadaye.", "exists": "Akaunti yenye taarifa hizi tayari ipo.", "server": "Hatukuweza kufungua akaunti. Jaribu tena.", "session": "Muda wa uthibitisho umeisha.",
+      "wrong": "Namba si sahihi.", "expired": "Namba hii haitumiki tena. Omba mpya.", "wait": "Tafadhali subiri muda uishe.", "mail": "Barua pepe haikutumwa. Jaribu tena."
+    }
+  },
+  "account": {
+    "forgot": "Umesahau nenosiri?", "loginTitle": "Karibu tena", "email": "Barua pepe", "password": "Nenosiri", "show": "Onyesha nenosiri", "signIn": "Ingia", "create": "Fungua akaunti",
+    "history": "Historia ya kuingia", "ok": "Imefanikiwa", "failed": "Imeshindikana",
+    "location": { "granted": "Mahali pameshirikiwa", "denied": "Ruhusa ya mahali imekataliwa", "unavailable": "Mahali hapapatikani", "not_answered": "Ombi la mahali halikujibiwa" },
+    "errors": { "invalid": "Barua pepe au nenosiri si sahihi.", "limit": "Umejaribu mara nyingi. Subiri dakika 15.", "server": "Hatukuweza kukuingiza. Jaribu tena." }
+  },
+  "table": { "goLive": "Rusha mubashara", "search": "Tafuta minada", "all": "Hali zote", "status": "Hali", "lots": "Loti za mnada", "actions": "Vitendo", "bulk": "Vitendo vya pamoja", "publish": "Idhinisha na uchapishe", "delete": "Futa", "selected": "zimechaguliwa.", "selectAll": "Chagua zote", "print": "Chapa", "preview": "Hakiki", "edit": "Hariri", "manage": "Simamia loti", "allAuctions": "Jumla ya minada", "selectMatching": "Chagua zote zinazolingana na vichujio", "clearSelection": "Ondoa uteuzi", "ticked": "Rekodi ulizochagua kwenye kurasa ulizotembelea", "onlyDrafts": "Rasimu pekee ndizo zinaweza kuidhinishwa.", "partial": "Baadhi ya minada haikuchapishwa. Kila mnada unahitaji bango na picha kwa kila loti.", "confirmDelete": "Futa minada uliyochagua?", "confirmPublish": "Chapisha minada uliyochagua?", "cancel": "Ghairi", "close": "Funga", "prev": "Nyuma", "next": "Mbele", "total": "Jumla", "page": "Ukurasa", "perPage": "Safu kwa ukurasa", "noMatch": "Hakuna mnada unaolingana na utafutaji.", "done": "Imekamilika.", "failed": "Haikufanikiwa. Jaribu tena." },
+  "reset": {
+    "title": "Weka nenosiri jipya", "intro": "Weka barua pepe yako, tutakutumia namba ya tarakimu 6.", "send": "Tuma namba", "sent": "Kama kuna akaunti yenye barua pepe hii, namba inatumwa. Inaweza kuchukua dakika moja.", "code": "Namba", "password": "Nenosiri jipya", "save": "Badilisha nenosiri", "done": "Nenosiri lako limebadilishwa. Sasa unaweza kuingia.", "back": "Rudi kwenye kuingia", "again": "Omba namba mpya",
+    "mailSubject": "Badilisha nenosiri lako la GemEx Auctions", "mailBody": "Tumia namba hii kuweka nenosiri jipya:", "mailExpiry": "Itaisha baada ya dakika 10. Kama hukuiomba, puuza barua hii.",
+    "errors": { "email": "Weka barua pepe sahihi.", "code": "Namba si sahihi au haitumiki tena.", "password": "Nenosiri lako halijatimiza masharti.", "server": "Hitilafu imetokea. Jaribu tena." }
+  },
+  "legal": {
+    "draft": "RASIMU INAYOHITAJI KUPITIWA NA MWANASHERIA", "termsTitle": "Vigezo na Masharti", "privacyTitle": "Taarifa ya faragha",
+    "terms": ["Lazima utoe taarifa za kweli na kamili.", "Kutolipa au udanganyifu kunaweza kusababisha akaunti kusimamishwa na hatua za kisheria."],
+    "privacy": ["Tunakusanya jina, simu, barua pepe, namba ya NIDA, anwani ya IP na, kwa ruhusa yako, mahali ulipoingilia.", "Tunatumia taarifa hizi kuthibitisha akaunti, kuendesha minada, kutuma taarifa na kuzuia udanganyifu.", "Namba za NIDA huhifadhiwa kwa usimbaji. Maswali: info@gemexauctions.co.tz."]
+  },
+  "auctioneer": { "title": "Minada yangu", "create": "Mnada mpya", "edit": "Hariri mnada", "back": "Rudi kwenye minada", "empty": "Bado hakuna minada.", "draft": "Rasimu", "published": "Umechapishwa", "name": "Kichwa", "description": "Maelezo", "location": "Mahali", "date": "Tarehe ya kuanza", "time": "Muda wa kuanza (saa za Afrika Mashariki)", "banner": "Bango la mnada", "bannerHint": "Picha pana ya JPG, PNG au WebP hadi MB 10.", "bannerRequired": "Weka bango la mnada.", "bannerFailed": "Mnada umehifadhiwa, lakini bango halikupakiwa. Jaribu tena.", "uploading": "Inapakia", "save": "Hifadhi", "errors": { "invalid": "Jaza kila sehemu kwa usahihi.", "server": "Hatukuweza kuhifadhi mnada. Jaribu tena." } },
+  "lots": { "title": "Loti za mnada", "count": "Loti", "add": "Ongeza loti", "edit": "Hariri loti", "back": "Rudi kwenye mnada", "empty": "Bado hakuna loti.", "name": "Jina la loti", "category": "Aina", "chooseCategory": "Chagua aina", "searchCategory": "Tafuta aina", "noCategory": "Aina haikupatikana.", "categoryRequired": "Chagua aina.", "description": "Maelezo", "specifications": "Sifa (si lazima)", "specsHint": "Moja kwa kila mstari, mfano: Uzito: karati 2.5", "details": "Sifa", "startingPrice": "Bei ya kuanzia (TZS)", "bidIncrement": "Ongezeko la zabuni (TZS)", "images": "Picha na video", "limits": "JPG, PNG au WebP hadi MB 10. MP4 au WebM hadi MB 200.", "imageRequired": "Ongeza angalau picha moja.", "uploading": "Inapakia", "uploadFailed": "Loti imehifadhiwa, lakini faili hizi hazikupakiwa:", "remove": "Ondoa", "confirmRemove": "Thibitisha kuondoa", "removeLot": "Ondoa loti", "view": "Tazama", "main": "Picha kuu", "makeMain": "Fanya kuu", "earlier": "Sogeza mbele", "later": "Sogeza nyuma", "noImage": "Hakuna picha", "save": "Hifadhi", "saved": "Imehifadhiwa.", "preview": "Hakiki", "publish": "Chapisha mnada", "unpublish": "Ondoa uchapishaji", "publishBlocked": "Weka bango na angalau picha moja kwa kila loti kabla ya kuchapisha.", "draftPreview": "Hakiki ya rasimu. Ni wewe tu unayeona ukurasa huu.", "otherMedia": "Picha na video nyingine za mnada", "errors": { "invalid": "Jaza kila sehemu. Bei lazima iwe namba kamili zaidi ya sifuri.", "server": "Hatukuweza kuhifadhi. Jaribu tena." } },
+  "home": { "title": "Vito bora, mnada wa haki", "text": "Minada yetu inaandaliwa." },
+  "migrations": {
+    "title": "Masasisho ya hifadhidata",
+    "key": "Ufunguo wa siri",
+    "unlock": "Fungua",
+    "lock": "Funga",
+    "run": "Endesha masasisho yanayosubiri",
+    "rollback": "Tengua sasisho la mwisho",
+    "rollbackHint": "Kwa uundaji tu. Hii inaweza kuondoa majedwali na data zake. Hifadhi nakala ya hifadhidata kwanza.",
+    "confirm": "Nataka kusasisha hifadhidata",
+    "pending": "Inasubiri",
+    "done": "Imekamilika",
+    "success": "Hifadhidata imesasishwa.",
+    "errors": {
+      "config": "Weka ufunguo wa siri wenye herufi 16 au zaidi kwenye .env.local.",
+      "key": "Ufunguo wa siri si sahihi.",
+      "limit": "Umejaribu mara nyingi. Subiri dakika 15.",
+      "session": "Muda wako umeisha. Weka ufunguo tena.",
+      "confirm": "Weka alama kwenye kisanduku cha uthibitisho kwanza.",
+      "busy": "Sasisho lingine linaendelea.",
+      "database": "Hitilafu ya hifadhidata. Hakikisha MySQL inafanya kazi na hifadhidata ipo.",
+      "failed": "Sasisho limeshindikana. Angalia terminal ya seva."
+    }
+  }
+}

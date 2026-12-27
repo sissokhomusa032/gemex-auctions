@@ -1,0 +1,52 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { getAuction, getAuctioneer } from "@/lib/auctions";
+import { isLocale } from "@/lib/i18n";
+import { getProduct, removeProduct, storeProduct } from "@/lib/products";
+
+export type ProductValues = { name: string; description: string; specifications: string; startingPrice: string; bidIncrement: string };
+export type ProductState = { error?: "invalid" | "server"; saved?: boolean; values?: ProductValues };
+
+// Checks the signed-in user and that the product belongs to the auction.
+async function context(form: FormData) {
+  const text = (name: string) => String(form.get(name) ?? "").trim();
+  const lang = isLocale(text("lang")) ? text("lang") : "en";
+  const user = await getAuctioneer();
+  if (!user) redirect(`/${lang}/login?next=/${lang}/auctioneer`);
+  const auctionId = Number(text("auctionId"));
+  const id = Number(text("id") || 0);
+  if (!Number.isSafeInteger(auctionId) || !(await getAuction(auctionId)) || (id && !(await getProduct(auctionId, id)))) {
+    redirect(`/${lang}/auctioneer`);
+  }
+  return { text, lang, user, auctionId, id };
+}
+
+export async function saveProduct(_: ProductState, form: FormData): Promise<ProductState> {
+  const { text, lang, user, auctionId, id } = await context(form);
+  const values: ProductValues = {
+    name: text("name"), description: text("description"), specifications: text("specifications"),
+    startingPrice: text("startingPrice"), bidIncrement: text("bidIncrement"),
+  };
+  const money = (value: string) => /^[1-9]\d{0,12}$/.test(value);
+  if (!values.name || values.name.length > 150 || !values.description || values.description.length > 5000 ||
+      !values.specifications || values.specifications.length > 5000 || !money(values.startingPrice) || !money(values.bidIncrement)) {
+    return { error: "invalid", values };
+  }
+  let saved: number;
+  try {
+    saved = await storeProduct(auctionId, { ...values, startingPrice: Number(values.startingPrice), bidIncrement: Number(values.bidIncrement) }, user.id, id || undefined);
+  } catch (error) {
+    console.error("Product save failed:", (error as { code?: string }).code);
+    return { error: "server", values };
+  }
+  // A new product opens its own page, so photos and videos can be added.
+  if (!id) redirect(`/${lang}/auctioneer/${auctionId}/products/${saved}`);
+  return { saved: true, values };
+}
+
+export async function deleteProduct(form: FormData) {
+  const { lang, user, auctionId, id } = await context(form);
+  if (id && form.get("confirm") === "on") await removeProduct(auctionId, id, user.id);
+  redirect(`/${lang}/auctioneer/${auctionId}`);
+}

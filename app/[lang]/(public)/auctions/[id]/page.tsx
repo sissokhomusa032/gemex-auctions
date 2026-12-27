@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { Countdown } from "@/components/auctions/countdown";
+import { Gallery } from "@/components/auctions/gallery";
+import { getDictionary } from "@/lib/i18n";
+import { listLots } from "@/lib/lots";
+import { listAuctionMedia } from "@/lib/media";
+import { getPublic } from "@/lib/public";
+import { getUser } from "@/lib/session";
+
+async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">["params"] }) {
+  await connection();
+  const { lang, id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
+  const auction = await getPublic(Number(id), (await getUser())?.id);
+  if (!auction) notFound();
+
+  const d = getDictionary(lang);
+  const t = d.public;
+  const [media, lots] = await Promise.all([listAuctionMedia(auction.id), listLots(auction.id, lang)]);
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
+  const money = new Intl.NumberFormat(lang, { style: "currency", currency: "TZS", maximumFractionDigits: 0 });
+
+  return (
+    <>
+      {!auction.published && <p className="mb-4 rounded-lg bg-surface px-4 py-3 font-semibold text-danger">{d.lots.draftPreview}</p>}
+      {auction.bannerId && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={`/api/media/${auction.bannerId}`} alt={auction.title} className="aspect-[16/9] w-full rounded-3xl object-cover sm:aspect-[16/7]" />
+      )}
+      <h1 className="mt-6 break-words font-display text-4xl">{auction.title}</h1>
+      <p className="mt-2 text-muted">{date.format(auction.startsAt)} · {auction.location}</p>
+      <div className="mt-3"><Countdown start={auction.startsAt.getTime()} end={auction.endsAt.getTime()} t={t} /></div>
+      <p className="mt-5 whitespace-pre-line break-words">{auction.description}</p>
+      <Gallery items={media} title={auction.title} />
+
+      <h2 className="mt-12 font-display text-3xl">{d.lots.title} ({lots.length})</h2>
+      {lots.length === 0 && <p className="mt-4 rounded-2xl bg-surface p-8 text-center text-muted">{d.lots.empty}</p>}
+      <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {lots.map((lot) => (
+          <li key={lot.id} className="overflow-hidden rounded-2xl border border-border transition hover:-translate-y-1 hover:shadow-xl">
+            <Link href={`/${lang}/auctions/${auction.id}/lots/${lot.id}`} className="flex h-full flex-col">
+              <div className="aspect-square bg-surface">
+                {lot.imageId && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/api/media/${lot.imageId}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                )}
+              </div>
+              <div className="space-y-2 p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">{lot.category}</p>
+                <h3 className="break-words font-display text-xl">{lot.name}</h3>
+                <p className="line-clamp-3 break-words text-sm text-muted">{lot.description}</p>
+                <p className="font-semibold text-primary-strong">{t.price}: {money.format(lot.startingPrice)}</p>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export default function AuctionDetailsPage({ params }: PageProps<"/[lang]/auctions/[id]">) {
+  return (
+    <section className="mx-auto max-w-5xl">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}>
+        <Details params={params} />
+      </Suspense>
+    </section>
+  );
+}

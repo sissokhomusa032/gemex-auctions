@@ -1,0 +1,30 @@
+"use client";
+
+import { useActionState } from "react";
+import type { Dictionary } from "@/lib/i18n";
+import { saveProduct, type ProductValues } from "../actions";
+
+type Props = { lang: string; auctionId: number; id: number; initial: ProductValues; t: Dictionary["catalog"] };
+
+export function ProductForm({ lang, auctionId, id, initial, t }: Props) {
+  const [state, action, pending] = useActionState(saveProduct, {});
+  const v = state.values ?? initial;
+
+  return (
+    <form action={action} className="rise space-y-4">
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="auctionId" value={auctionId} />
+      <input type="hidden" name="id" value={id || ""} />
+      <label className="block">{t.name}<input name="name" required maxLength={150} defaultValue={v.name} className="field mt-1" /></label>
+      <label className="block">{t.description}<textarea name="description" required maxLength={5000} rows={4} defaultValue={v.description} className="field mt-1" /></label>
+      <label className="block">{t.specifications}<textarea name="specifications" required maxLength={5000} rows={4} defaultValue={v.specifications} className="field mt-1" /></label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">{t.startingPrice}<input type="number" name="startingPrice" required min={1} step={1} defaultValue={v.startingPrice} className="field mt-1" /></label>
+        <label className="block">{t.bidIncrement}<input type="number" name="bidIncrement" required min={1} step={1} defaultValue={v.bidIncrement} className="field mt-1" /></label>
+      </div>
+      {state.error && <p role="alert" className="text-danger">{t.errors[state.error]}</p>}
+      {state.saved && <p role="status" className="text-success">{t.saved}</p>}
+      <button type="submit" className="btn" disabled={pending}>{t.save}</button>
+    </form>
+  );
+}

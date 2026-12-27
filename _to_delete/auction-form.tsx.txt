@@ -1,0 +1,31 @@
+"use client";
+
+import { useActionState } from "react";
+import type { Dictionary } from "@/lib/i18n";
+import { saveAuction, type AuctionValues } from "../actions";
+
+type Props = { lang: string; id: string; initial: AuctionValues; t: Dictionary["auctioneer"] };
+
+export function AuctionForm({ lang, id, initial, t }: Props) {
+  const [state, action, pending] = useActionState(saveAuction, {});
+  const v = state.values ?? initial;
+
+  return (
+    <form action={action} className="rise space-y-4">
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="id" value={id} />
+      <label className="block">{t.name}<input name="title" required maxLength={150} defaultValue={v.title} className="field mt-1" /></label>
+      <label className="block">{t.description}<textarea name="description" required maxLength={5000} rows={5} defaultValue={v.description} className="field mt-1" /></label>
+      <label className="block">{t.location}<input name="location" required maxLength={150} defaultValue={v.location} className="field mt-1" /></label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block">{t.date}<input type="date" name="date" required defaultValue={v.date} className="field mt-1" /></label>
+        <label className="block">{t.time}<input type="time" name="time" required defaultValue={v.time} className="field mt-1" /></label>
+      </div>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="published" defaultChecked={v.published} /> {t.publish}
+      </label>
+      {state.error && <p role="alert" className="text-danger">{t.errors[state.error]}</p>}
+      <button type="submit" className="btn" disabled={pending}>{t.save}</button>
+    </form>
+  );
+}

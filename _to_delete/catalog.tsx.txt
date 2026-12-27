@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { MediaManager } from "@/components/media/media-manager";
+import { getDictionary } from "@/lib/i18n";
+import { listMedia } from "@/lib/media";
+import { listProducts } from "@/lib/products";
+
+// Photos, videos and gemstones of one auction.
+export async function Catalog({ lang, auctionId }: { lang: string; auctionId: number }) {
+  const t = getDictionary(lang).catalog;
+  const [products, media] = await Promise.all([listProducts(auctionId), listMedia(auctionId, null)]);
+  const money = new Intl.NumberFormat(lang, { style: "currency", currency: "TZS", maximumFractionDigits: 0 });
+
+  return (
+    <>
+      <MediaManager auctionId={auctionId} productId={null} items={media} t={t} />
+      <div className="mt-12 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-2xl">{t.products}</h2>
+        <Link href={`/${lang}/auctioneer/${auctionId}/products/new`} className="btn">{t.add}</Link>
+      </div>
+      {products.length === 0 && <p className="mt-5 rounded-xl bg-surface p-6 text-center text-muted">{t.empty}</p>}
+      <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+        {products.map((p) => (
+          <li key={p.id} className="rise">
+            <Link href={`/${lang}/auctioneer/${auctionId}/products/${p.id}`} className="block h-full rounded-2xl border border-border p-5 transition hover:-translate-y-1 hover:border-primary hover:shadow-lg">
+              <p className="break-words font-display text-xl">{p.name}</p>
+              <p className="mt-2 font-semibold text-primary-strong">{money.format(p.startingPrice)}</p>
+              <p className="text-sm text-muted">{t.bidIncrement}: {money.format(p.bidIncrement)}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

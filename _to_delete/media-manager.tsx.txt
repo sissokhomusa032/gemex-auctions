@@ -1,0 +1,70 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { Dictionary } from "@/lib/i18n";
+import type { Media } from "@/lib/media";
+
+type Props = { auctionId: number; productId: number | null; items: Media[]; t: Dictionary["catalog"] };
+const PIECE = 4 * 1024 * 1024;
+
+export function MediaManager({ auctionId, productId, items, t }: Props) {
+  const router = useRouter();
+  const [progress, setProgress] = useState<number | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
+  const [asking, setAsking] = useState<number | null>(null);
+
+  async function upload(files: File[]) {
+    setFailed([]);
+    for (const file of files) {
+      const id = crypto.randomUUID?.() ?? URL.createObjectURL(file).slice(-36);
+      try {
+        for (let offset = 0; offset < file.size; offset += PIECE) {
+          setProgress(Math.round((offset / file.size) * 100));
+          const query = new URLSearchParams({ upload: id, auction: String(auctionId), product: productId ? String(productId) : "", offset: String(offset), total: String(file.size) });
+          const response = await fetch(`/api/uploads?${query}`, { method: "POST", body: file.slice(offset, offset + PIECE) });
+          if (!response.ok) throw new Error();
+        }
+      } catch {
+        setFailed((names) => [...names, file.name]);
+      }
+    }
+    setProgress(null);
+    router.refresh();
+  }
+
+  async function remove(id: number) {
+    if (asking !== id) return setAsking(id);
+    await fetch(`/api/media/${id}`, { method: "DELETE" });
+    setAsking(null);
+    router.refresh();
+  }
+
+  return (
+    <div className="mt-10">
+      <h2 className="font-display text-2xl">{t.media}</h2>
+      <p className="mt-1 text-sm text-muted">{t.limits}</p>
+      <label className="btn mt-3 cursor-pointer focus-within:ring-4 focus-within:ring-primary">
+        {progress === null ? t.upload : `${t.uploading} ${progress}%`}
+        <input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" className="sr-only" disabled={progress !== null}
+          onChange={(e) => { upload(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+      </label>
+      {failed.length > 0 && <p role="alert" className="mt-3 break-words text-danger">{t.uploadFailed} {failed.join(", ")}</p>}
+      <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {items.map((item) => (
+          <li key={item.id} className="rise overflow-hidden rounded-2xl border border-border bg-surface">
+            {item.mime.startsWith("video/") ? (
+              <video src={`/api/media/${item.id}`} controls preload="metadata" className="aspect-square w-full object-cover" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={`/api/media/${item.id}`} alt="" className="aspect-square w-full object-cover" />
+            )}
+            <button type="button" onClick={() => remove(item.id)} className="w-full p-2 text-sm font-semibold text-danger">
+              {asking === item.id ? t.confirmRemove : t.remove}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

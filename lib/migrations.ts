@@ -1,0 +1,291 @@
+import "server-only";
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { getPool } from "./db";
+import { hashPassword } from "./accounts";
+
+type Step = (db: PoolConnection) => Promise<void>;
+type Migration = { id: string; up: Step; down?: Step };
+
+async function hasColumn(db: PoolConnection, tableName: string, column: string) {
+  const [rows] = await db.query<RowDataPacket[]>(`SHOW COLUMNS FROM ${tableName} LIKE '${column}'`);
+  return rows.length > 0;
+}
+
+// English, Swahili, Chinese.
+const categories = [
+  ["Gemstones", "Vito", "宝石"],
+  ["Jewellery", "Vito vya mapambo", "珠宝首饰"],
+  ["Electronics", "Vifaa vya kielektroniki", "电子产品"],
+  ["Computers & Laptops", "Kompyuta na laptop", "电脑与笔记本"],
+  ["Computer Accessories", "Vifaa vya kompyuta", "电脑配件"],
+  ["Mobile Phones & Accessories", "Simu na vifaa vyake", "手机及配件"],
+  ["Vehicles", "Magari", "汽车"],
+  ["Motorcycles", "Pikipiki", "摩托车"],
+  ["Machinery & Equipment", "Mitambo na vifaa", "机械设备"],
+  ["Furniture & Household Items", "Samani na vifaa vya nyumbani", "家具与家居用品"],
+  ["Collectibles & Antiques", "Vitu vya kumbukumbu na vya kale", "收藏品与古董"],
+  ["Other", "Nyingine", "其他"],
+];
+
+const audit = `created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, created_by BIGINT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, updated_by BIGINT UNSIGNED NULL,
+  deleted_at DATETIME NULL, deleted_by BIGINT UNSIGNED NULL`;
+
+const table = (name: string, columns: string): Migration["up"] => async (db) => {
+  await db.query(`CREATE TABLE IF NOT EXISTS ${name} (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, ${columns}, ${audit}
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+};
+
+// Tables for the live auction room. A generated column is NULL once a row no longer counts,
+// so its UNIQUE key allows only one active session per auction and one open lot per session.
+const liveTables: [string, string, string][] = [
+  ["0018", "live_sessions", `auction_id BIGINT UNSIGNED NOT NULL, room_name VARCHAR(80) NOT NULL UNIQUE, room_sid VARCHAR(64) NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'draft', started_by BIGINT UNSIGNED NULL, started_at DATETIME NULL, ended_at DATETIME NULL,
+    active_auction_id BIGINT UNSIGNED AS (IF(status IN ('completed','cancelled') OR deleted_at IS NOT NULL, NULL, auction_id)) VIRTUAL,
+    UNIQUE (active_auction_id), INDEX (auction_id)`],
+  ["0019", "live_participants", `session_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NULL, identity VARCHAR(80) NOT NULL,
+    name VARCHAR(120) NOT NULL, role VARCHAR(12) NOT NULL, joined_at DATETIME NULL, left_at DATETIME NULL,
+    chat_blocked_at DATETIME NULL, blocked_at DATETIME NULL, UNIQUE (session_id, identity)`],
+  ["0020", "live_events", `session_id BIGINT UNSIGNED NOT NULL, lot_id BIGINT UNSIGNED NULL, user_id BIGINT UNSIGNED NULL,
+    action VARCHAR(30) NOT NULL, details TEXT NULL, INDEX (session_id, id)`],
+  ["0021", "live_lot_rounds", `session_id BIGINT UNSIGNED NOT NULL, auction_id BIGINT UNSIGNED NOT NULL, lot_id BIGINT UNSIGNED NOT NULL,
+    status VARCHAR(8) NOT NULL DEFAULT 'open', opened_at DATETIME NOT NULL, closed_at DATETIME NULL,
+    open_session_id BIGINT UNSIGNED AS (IF(status = 'open' AND deleted_at IS NULL, session_id, NULL)) VIRTUAL,
+    UNIQUE (open_session_id), INDEX (lot_id)`],
+  ["0022", "live_bids", `round_id BIGINT UNSIGNED NOT NULL, auction_id BIGINT UNSIGNED NOT NULL, lot_id BIGINT UNSIGNED NOT NULL,
+    user_id BIGINT UNSIGNED NOT NULL, amount DECIMAL(15,2) NOT NULL, UNIQUE (round_id, amount), INDEX (lot_id)`],
+  ["0023", "live_lot_results", `round_id BIGINT UNSIGNED NOT NULL UNIQUE, auction_id BIGINT UNSIGNED NOT NULL,
+    lot_id BIGINT UNSIGNED NOT NULL UNIQUE, bid_id BIGINT UNSIGNED NOT NULL UNIQUE, winner_user_id BIGINT UNSIGNED NOT NULL,
+    amount DECIMAL(15,2) NOT NULL, confirmed_at DATETIME NOT NULL`],
+  ["0024", "live_chat", `session_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NOT NULL, message VARCHAR(500) NOT NULL,
+    INDEX (session_id, id)`],
+  ["0025", "live_moderators", `auction_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NOT NULL, UNIQUE (auction_id, user_id)`],
+  ["0026", "live_webhooks", `event_id VARCHAR(80) NOT NULL UNIQUE, event VARCHAR(40) NOT NULL`],
+];
+
+// Add new migrations at the end. Never edit one that has already run.
+const migrations: Migration[] = [
+  {
+    id: "0001_create_schema_migrations",
+    up: async (db) => {
+      await db.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+        id VARCHAR(190) NOT NULL PRIMARY KEY,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        created_by BIGINT UNSIGNED NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        updated_by BIGINT UNSIGNED NULL,
+        deleted_at DATETIME NULL,
+        deleted_by BIGINT UNSIGNED NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+    },
+  },
+  {
+    id: "0002_create_users",
+    up: table("users", `full_name VARCHAR(120) NOT NULL, phone VARCHAR(20) NOT NULL UNIQUE,
+      email VARCHAR(190) NOT NULL UNIQUE, nida_encrypted VARCHAR(255) NOT NULL, nida_hash CHAR(64) NOT NULL UNIQUE,
+      nida_verified_at DATETIME NULL, password_hash VARCHAR(255) NOT NULL, email_verified_at DATETIME NULL`),
+  },
+  {
+    id: "0003_create_email_otps",
+    up: table("email_otps", `user_id BIGINT UNSIGNED NOT NULL, code_hash CHAR(64) NOT NULL,
+      expires_at DATETIME NOT NULL, attempts TINYINT UNSIGNED NOT NULL DEFAULT 0, INDEX (user_id)`),
+  },
+  {
+    id: "0004_create_terms_acceptances",
+    up: table("terms_acceptances", `user_id BIGINT UNSIGNED NOT NULL, terms_version VARCHAR(30) NOT NULL,
+      accepted_at DATETIME NOT NULL, ip_address VARCHAR(45) NOT NULL, INDEX (user_id)`),
+  },
+  {
+    id: "0005_create_sessions",
+    up: table("sessions", `user_id BIGINT UNSIGNED NOT NULL, token_hash CHAR(64) NOT NULL UNIQUE,
+      expires_at DATETIME NOT NULL, INDEX (user_id)`),
+  },
+  {
+    id: "0006_create_login_logs",
+    up: table("login_logs", `user_id BIGINT UNSIGNED NULL, email VARCHAR(190) NOT NULL, success TINYINT(1) NOT NULL DEFAULT 0,
+      reason VARCHAR(20) NOT NULL, ip_address VARCHAR(45) NOT NULL, browser VARCHAR(40) NOT NULL, device VARCHAR(40) NOT NULL,
+      user_agent VARCHAR(500) NOT NULL, location_status VARCHAR(20) NOT NULL, latitude DECIMAL(9,6) NULL, longitude DECIMAL(9,6) NULL,
+      INDEX (email, created_at), INDEX (ip_address, created_at), INDEX (user_id)`),
+  },
+  {
+    id: "0007_add_user_role",
+    up: async (db) => {
+      const [columns] = await db.query<RowDataPacket[]>("SHOW COLUMNS FROM users LIKE 'role'");
+      if (columns.length) return;
+      await db.query(`ALTER TABLE users ADD role VARCHAR(20) NOT NULL DEFAULT 'user', MODIFY phone VARCHAR(20) NULL,
+        MODIFY nida_encrypted VARCHAR(255) NULL, MODIFY nida_hash CHAR(64) NULL`);
+    },
+  },
+  {
+    id: "0008_create_auctions",
+    up: table("auctions", `title VARCHAR(150) NOT NULL, description TEXT NOT NULL, location VARCHAR(150) NOT NULL,
+      starts_at DATETIME NOT NULL, published_at DATETIME NULL, INDEX (starts_at)`),
+  },
+  {
+    id: "0009_seed_auctioneer",
+    up: async (db) => {
+      const name = process.env.AUCTIONEER_NAME?.trim();
+      const email = process.env.AUCTIONEER_EMAIL?.trim().toLowerCase();
+      const password = process.env.AUCTIONEER_PASSWORD ?? "";
+      if (!name || !email || password.length < 8 || password.length > 128) {
+        throw Object.assign(new Error("Auctioneer settings missing"), { code: "AUCTIONEER_ENV_MISSING" });
+      }
+      await db.execute(
+        "INSERT INTO users (full_name, email, password_hash, role, email_verified_at) VALUES (?, ?, ?, 'auctioneer', UTC_TIMESTAMP())",
+        [name, email, await hashPassword(password)]);
+    },
+  },
+  {
+    id: "0010_create_products",
+    up: table("products", `auction_id BIGINT UNSIGNED NOT NULL, name VARCHAR(150) NOT NULL, description TEXT NOT NULL,
+      specifications TEXT NOT NULL, starting_price BIGINT UNSIGNED NOT NULL, bid_increment BIGINT UNSIGNED NOT NULL, INDEX (auction_id)`),
+  },
+  {
+    id: "0011_create_media",
+    up: table("media", `auction_id BIGINT UNSIGNED NOT NULL, product_id BIGINT UNSIGNED NULL, file_name VARCHAR(60) NOT NULL UNIQUE,
+      mime VARCHAR(30) NOT NULL, size BIGINT UNSIGNED NOT NULL, INDEX (auction_id, product_id)`),
+  },
+  {
+    id: "0012_create_notifications",
+    up: table("notifications", `user_id BIGINT UNSIGNED NOT NULL, auction_id BIGINT UNSIGNED NOT NULL, lang CHAR(2) NOT NULL,
+      remind_24_sent_at DATETIME NULL, remind_1_sent_at DATETIME NULL, UNIQUE (user_id, auction_id)`),
+  },
+  {
+    id: "0013_create_auction_categories",
+    up: async (db) => {
+      await table("auction_categories", `name_en VARCHAR(80) NOT NULL UNIQUE, name_sw VARCHAR(80) NOT NULL,
+        name_zh VARCHAR(80) NOT NULL`)(db);
+      await db.query("INSERT IGNORE INTO auction_categories (name_en, name_sw, name_zh) VALUES ?", [categories]);
+    },
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS auction_categories");
+    },
+  },
+  {
+    id: "0014_create_auction_lots",
+    up: table("auction_lots", `auction_id BIGINT UNSIGNED NOT NULL, category_id BIGINT UNSIGNED NOT NULL,
+      name VARCHAR(150) NOT NULL, description TEXT NOT NULL, specifications TEXT NOT NULL,
+      starting_price DECIMAL(15,2) NOT NULL, bid_increment DECIMAL(15,2) NOT NULL,
+      legacy_product_id BIGINT UNSIGNED NULL UNIQUE, INDEX (auction_id), INDEX (category_id),
+      FOREIGN KEY (auction_id) REFERENCES auctions (id), FOREIGN KEY (category_id) REFERENCES auction_categories (id)`),
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS auction_lots");
+    },
+  },
+  {
+    id: "0015_add_lot_media_columns",
+    up: async (db) => {
+      if (!(await hasColumn(db, "media", "lot_id"))) {
+        await db.query(`ALTER TABLE media ADD lot_id BIGINT UNSIGNED NULL, ADD kind VARCHAR(10) NOT NULL DEFAULT 'lot',
+          ADD position INT UNSIGNED NOT NULL DEFAULT 0, ADD is_primary TINYINT(1) NOT NULL DEFAULT 0, ADD INDEX (lot_id)`);
+      }
+      // Old auction files: the first photo becomes the banner, the rest stay as other auction media.
+      await db.query("UPDATE media SET kind = 'gallery' WHERE product_id IS NULL AND lot_id IS NULL AND kind = 'lot'");
+      await db.query(`UPDATE media m JOIN (SELECT MIN(id) AS id FROM media
+        WHERE kind = 'gallery' AND deleted_at IS NULL AND mime LIKE 'image/%' GROUP BY auction_id) f ON f.id = m.id
+        SET m.kind = 'banner'`);
+    },
+    down: async (db) => {
+      if (!(await hasColumn(db, "media", "lot_id"))) return;
+      // Without lot_id, files added to new lots would look like auction files, so hide them. Nothing is erased.
+      await db.query("UPDATE media SET deleted_at = UTC_TIMESTAMP() WHERE lot_id IS NOT NULL AND product_id IS NULL AND deleted_at IS NULL");
+      await db.query("ALTER TABLE media DROP COLUMN lot_id, DROP COLUMN kind, DROP COLUMN position, DROP COLUMN is_primary");
+    },
+  },
+  {
+    // Copies the old gemstones into auction lots. The products table is kept as a backup.
+    id: "0016_copy_products_to_lots",
+    up: async (db) => {
+      await db.query(`INSERT INTO auction_lots (auction_id, category_id, name, description, specifications, starting_price,
+          bid_increment, legacy_product_id, created_at, created_by, updated_at, updated_by, deleted_at, deleted_by)
+        SELECT p.auction_id, c.id, p.name, p.description, p.specifications, p.starting_price, p.bid_increment, p.id,
+          p.created_at, p.created_by, p.updated_at, p.updated_by, p.deleted_at, p.deleted_by
+        FROM products p JOIN auctions a ON a.id = p.auction_id JOIN auction_categories c ON c.name_en = 'Gemstones'
+        WHERE NOT EXISTS (SELECT 1 FROM auction_lots l WHERE l.legacy_product_id = p.id)`);
+      await db.query("UPDATE media m JOIN auction_lots l ON l.legacy_product_id = m.product_id SET m.lot_id = l.id WHERE m.lot_id IS NULL");
+    },
+    down: async (db) => {
+      await db.query("UPDATE media SET lot_id = NULL WHERE product_id IS NOT NULL");
+    },
+  },
+  {
+    id: "0017_add_auction_slug_category",
+    up: async (db) => {
+      if (await hasColumn(db, "auctions", "slug")) return;
+      await db.query(`ALTER TABLE auctions ADD slug VARCHAR(190) NULL, ADD category_id BIGINT UNSIGNED NULL,
+        ADD UNIQUE KEY auctions_slug_unique (slug),
+        ADD CONSTRAINT auctions_category_fk FOREIGN KEY (category_id) REFERENCES auction_categories (id)`);
+    },
+    down: async (db) => {
+      if (!(await hasColumn(db, "auctions", "slug"))) return;
+      await db.query("ALTER TABLE auctions DROP FOREIGN KEY auctions_category_fk");
+      await db.query("ALTER TABLE auctions DROP COLUMN slug, DROP COLUMN category_id");
+    },
+  },
+  ...liveTables.map(([number, name, columns]): Migration => ({
+    id: `${number}_create_${name}`,
+    up: table(name, columns),
+    down: async (db) => {
+      await db.query(`DROP TABLE IF EXISTS ${name}`);
+    },
+  })),
+];
+
+async function executedIds(db: PoolConnection): Promise<Set<string>> {
+  const [tables] = await db.query<RowDataPacket[]>("SHOW TABLES LIKE 'schema_migrations'");
+  if (!tables.length) return new Set();
+  const [rows] = await db.query<RowDataPacket[]>("SELECT id FROM schema_migrations");
+  return new Set(rows.map((row) => String(row.id)));
+}
+
+export async function getStatus() {
+  const db = await getPool().getConnection();
+  try {
+    const done = await executedIds(db);
+    return migrations.map(({ id }) => ({ id, done: done.has(id) }));
+  } finally {
+    db.release();
+  }
+}
+
+// Runs work while holding the migration lock.
+async function locked(work: (db: PoolConnection) => Promise<void>): Promise<"success" | "busy" | "failed"> {
+  const db = await getPool().getConnection();
+  let held = false;
+  try {
+    const [rows] = await db.query<RowDataPacket[]>("SELECT GET_LOCK('gemex_migrations', 0) AS ok");
+    held = Number(rows[0].ok) === 1;
+    if (!held) return "busy";
+    await work(db);
+    return "success";
+  } catch (error) {
+    await db.rollback();
+    console.error("Migration failed:", (error as { code?: string }).code);
+    return "failed";
+  } finally {
+    if (held) await db.query("SELECT RELEASE_LOCK('gemex_migrations')");
+    db.release();
+  }
+}
+
+export const runMigrations = () => locked(async (db) => {
+  const done = await executedIds(db);
+  for (const migration of migrations) {
+    if (done.has(migration.id)) continue;
+    // MySQL commits table changes immediately, so keep each migration small and repeatable.
+    await db.beginTransaction();
+    await migration.up(db);
+    await db.execute("INSERT INTO schema_migrations (id) VALUES (?)", [migration.id]);
+    await db.commit();
+  }
+});
+
+// Undoes the newest completed migration, if it has a down step.
+export const rollbackLast = () => locked(async (db) => {
+  const done = await executedIds(db);
+  const last = [...migrations].reverse().find((migration) => done.has(migration.id));
+  if (!last?.down) return;
+  await last.down(db);
+  await db.execute("DELETE FROM schema_migrations WHERE id = ?", [last.id]);
+});

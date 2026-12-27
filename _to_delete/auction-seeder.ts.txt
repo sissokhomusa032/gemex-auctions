@@ -1,0 +1,130 @@
+import { constants } from "node:fs";
+import { copyFile, mkdir, open, rm, stat } from "node:fs/promises";
+import path from "node:path";
+import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { STORAGE } from "@/lib/media";
+import { auctions2027, type SampleAuction } from "./data/auctions-2027";
+
+const SOURCES = path.join(process.cwd(), "app");
+const MAX_BANNER = 10 * 1024 * 1024;
+
+// The banner is stored as banners/<name>.jpg inside storage/.
+const stored = (a: SampleAuction) => path.join(STORAGE, a.banner);
+
+async function isJpeg(file: string) {
+  try {
+    const handle = await open(file, "r");
+    try {
+      const head = Buffer.alloc(3);
+      await handle.read(head, 0, 3, 0);
+      const { size } = await handle.stat();
+      return size <= MAX_BANNER && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return false;
+  }
+}
+
+async function findOwner(pool: Pool) {
+  const email = process.env.AUCTIONEER_EMAIL?.trim().toLowerCase() ?? "";
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT id, email FROM users WHERE role = 'auctioneer' AND deleted_at IS NULL");
+  const match = rows.find((r) => String(r.email).toLowerCase() === email) ?? (rows.length === 1 ? rows[0] : null);
+  if (!match) throw new Error("No auctioneer account found. Set AUCTIONEER_EMAIL in .env.local to your auctioneer's email.");
+  return Number(match.id);
+}
+
+// Returns "skipped" when the slug already exists (even if deleted). Nothing is overwritten.
+async function insert(pool: Pool, a: SampleAuction, owner: number): Promise<"inserted" | "skipped"> {
+  const db = await pool.getConnection();
+  let copied = false;
+  try {
+    await db.beginTransaction();
+    const [existing] = await db.execute<RowDataPacket[]>("SELECT id FROM auctions WHERE slug = ?", [a.slug]);
+    if (existing.length) {
+      await db.rollback();
+      return "skipped";
+    }
+    const [category] = await db.execute<RowDataPacket[]>(
+      "SELECT id FROM auction_categories WHERE name_en = ? AND deleted_at IS NULL", [a.category]);
+    if (!category.length) throw new Error(`Category "${a.category}" not found`);
+
+    // Created as a draft (published_at stays empty), like an auction made in the dashboard.
+    const [auction] = await db.execute<ResultSetHeader>(
+      `INSERT INTO auctions (slug, category_id, title, description, location, starts_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [a.slug, category[0].id, a.title, a.description, a.location, new Date(`${a.date}T${a.time}:00+03:00`), owner]);
+
+    try {
+      await copyFile(path.join(SOURCES, a.source), stored(a), constants.COPYFILE_EXCL);
+      copied = true;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "EEXIST") throw error;
+    }
+    const { size } = await stat(stored(a));
+    await db.execute(
+      `INSERT INTO media (auction_id, lot_id, kind, position, file_name, mime, size, created_by)
+       VALUES (?, NULL, 'banner', 1, ?, 'image/jpeg', ?, ?)`, [auction.insertId, a.banner, size, owner]);
+    await db.commit();
+    return "inserted";
+  } catch (error) {
+    await db.rollback();
+    if (copied) await rm(stored(a), { force: true });
+    throw error;
+  } finally {
+    db.release();
+  }
+}
+
+export async function seedAuctions(pool: Pool) {
+  const [column] = await pool.query<RowDataPacket[]>("SHOW COLUMNS FROM auctions LIKE 'slug'");
+  if (!column.length) throw new Error("Run the pending migrations first at /en/admin/migrations (0017 is needed).");
+
+  // Stop before changing anything if a banner image is missing.
+  const missing: string[] = [];
+  for (const a of auctions2027) {
+    if (!(await isJpeg(path.join(SOURCES, a.source))) && !(await isJpeg(stored(a)))) missing.push(a.source);
+  }
+  if (missing.length) throw new Error(`Banner images missing or not JPEG under 10 MB in app/:\n  ${missing.join("\n  ")}`);
+
+  const owner = await findOwner(pool);
+  await mkdir(path.join(STORAGE, "banners"), { recursive: true });
+
+  const report = { inserted: 0, skipped: 0, failed: 0 };
+  for (const a of auctions2027) {
+    try {
+      const result = await insert(pool, a, owner);
+      report[result]++;
+      console.log(`${result.padEnd(8)} ${a.date}  ${a.title}`);
+    } catch (error) {
+      report.failed++;
+      console.error(`failed   ${a.date}  ${a.title}: ${(error as Error).message}`);
+    }
+  }
+  console.log(`\nInserted: ${report.inserted}  Skipped: ${report.skipped}  Failed: ${report.failed}`);
+  return report;
+}
+
+// Prints what is in the database now, so the result can be checked.
+export async function verifyAuctions(pool: Pool) {
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT a.slug, a.location, a.starts_at, a.published_at, c.name_en AS category, m.file_name,
+       (SELECT COUNT(*) FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL) AS lots
+     FROM auctions a
+     LEFT JOIN auction_categories c ON c.id = a.category_id
+     LEFT JOIN media m ON m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL
+     WHERE a.slug IN (?) AND a.deleted_at IS NULL ORDER BY a.starts_at`, [auctions2027.map((a) => a.slug)]);
+  const table = [];
+  for (const r of rows) {
+    table.push({
+      location: r.location, category: r.category,
+      "starts (EAT)": new Date(r.starts_at.getTime() + 3 * 3600_000).toISOString().slice(0, 16).replace("T", " "),
+      status: r.published_at ? "published" : "draft",
+      banner: r.file_name && (await isJpeg(path.join(STORAGE, r.file_name))) ? "ok" : "MISSING",
+      lots: Number(r.lots),
+    });
+  }
+  console.table(table);
+}

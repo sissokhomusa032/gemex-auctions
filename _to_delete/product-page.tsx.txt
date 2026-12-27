@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { MediaManager } from "@/components/media/media-manager";
+import { getAuction, getAuctioneer } from "@/lib/auctions";
+import { getDictionary } from "@/lib/i18n";
+import { listMedia } from "@/lib/media";
+import { getProduct } from "@/lib/products";
+import { getUser } from "@/lib/session";
+import { deleteProduct } from "../actions";
+import { ProductForm } from "./form";
+
+type Params = PageProps<"/[lang]/auctioneer/[id]/products/[productId]">["params"];
+
+async function Editor({ params }: { params: Params }) {
+  await connection();
+  const { lang, id, productId } = await params;
+  const t = getDictionary(lang).catalog;
+  if (!(await getUser())) redirect(`/${lang}/login?next=/${lang}/auctioneer`);
+  if (!(await getAuctioneer()) || !/^\d+$/.test(id) || !(await getAuction(Number(id)))) notFound();
+
+  const isNew = productId === "new";
+  if (!isNew && !/^\d+$/.test(productId)) notFound();
+  const product = isNew ? null : await getProduct(Number(id), Number(productId));
+  if (!isNew && !product) notFound();
+
+  const initial = {
+    name: product?.name ?? "", description: product?.description ?? "", specifications: product?.specifications ?? "",
+    startingPrice: String(product?.startingPrice ?? ""), bidIncrement: String(product?.bidIncrement ?? ""),
+  };
+
+  return (
+    <>
+      <Link href={`/${lang}/auctioneer/${id}`} className="nav-link">{t.back}</Link>
+      <h1 className="mb-6 mt-4 font-display text-3xl">{isNew ? t.add : t.edit}</h1>
+      <ProductForm key={productId} lang={lang} auctionId={Number(id)} id={product?.id ?? 0} initial={initial} t={t} />
+      {product ? (
+        <>
+          <MediaManager auctionId={Number(id)} productId={product.id} items={await listMedia(Number(id), product.id)} t={t} />
+          <form action={deleteProduct} className="mt-10 flex flex-wrap items-center gap-3 border-t border-border pt-6">
+            <input type="hidden" name="lang" value={lang} />
+            <input type="hidden" name="auctionId" value={id} />
+            <input type="hidden" name="id" value={product.id} />
+            <label className="flex items-center gap-2"><input type="checkbox" name="confirm" required /> {t.confirmRemove}</label>
+            <button type="submit" className="font-semibold text-danger underline">{t.removeProduct}</button>
+          </form>
+        </>
+      ) : (
+        <p className="mt-6 text-muted">{t.saveFirst}</p>
+      )}
+    </>
+  );
+}
+
+export default function ProductPage({ params }: PageProps<"/[lang]/auctioneer/[id]/products/[productId]">) {
+  return (
+    <section className="mx-auto max-w-2xl">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}>
+        <Editor params={params} />
+      </Suspense>
+    </section>
+  );
+}

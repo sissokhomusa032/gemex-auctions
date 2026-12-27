@@ -1,0 +1,68 @@
+{
+  "studio": { "back": "Back to my auctions", "ready": "Ready", "live": "LIVE", "paused": "Paused", "completed": "Completed", "cancelled": "Cancelled", "offline": "Not broadcasting", "connecting": "Connecting", "connected": "Connected", "reconnecting": "Reconnecting", "turnOn": "Turn on camera and microphone", "start": "Start session", "resume": "Resume broadcast", "pause": "Pause", "end": "End session", "confirmEnd": "Yes, end the session", "cancel": "Cancel", "cameraOn": "Turn camera on", "cameraOff": "Turn camera off", "micOn": "Unmute microphone", "micOff": "Mute microphone", "viewers": "Viewers", "permission": "Allow camera and microphone access in your browser, then try again.", "config": "LiveKit settings are missing on the server.", "closed": "This session is already closed.", "failed": "Could not connect. Try again." },
+  "public": { "title": "Upcoming auctions", "empty": "No auctions yet.", "ended": "Ended", "live": "Live now", "days": "days", "hours": "hours", "minutes": "min", "seconds": "sec", "price": "Starting price", "mailSubject": "Auction reminder:", "mailBody": "This auction is starting soon." },
+  "status": { "error": "Something went wrong.", "retry": "Try again", "missing": "Page not found.", "home": "Go to home" },
+  "dashboard": { "home": "Dashboard", "auctions": "My Auctions", "live": "Live Sessions", "products": "Products & Catalog", "attendees": "Attendees", "analytics": "Analytics & Reports", "notifications": "Notifications", "settings": "Profile & Settings", "soon": "Soon", "collapse": "Toggle sidebar", "total": "Total auctions", "upcoming": "Upcoming", "past": "Past", "draft": "Drafts", "gems": "Auction lots", "schedule": "Upcoming schedule", "activity": "Auctions by month", "status": "Status distribution", "recent": "Recently added", "empty": "Nothing to show yet.", "pending": "Available once session and attendance tracking are added.", "comingSoon": "Coming soon", "comingSoonText": "We are still building this page. Please check back later.", "groupMain": "Overview", "groupAuctions": "Auctions", "groupInsights": "Insights", "groupAccount": "Account", "soonAlert": "Auctions starting within 24 hours" },
+  "common": { "brand": "GemEx Auctions", "language": "Language", "home": "Home", "tagline": "Gemstone auctions from Tanzania.", "location": "Tanzania", "register": "Register", "login": "Log in", "logout": "Log out", "menu": "Menu" },
+  "email": { "subject": "Your GemEx Auctions code", "body": "Use this code to verify your email:", "expiry": "It expires in 10 minutes. If you did not register, ignore this email." },
+  "auth": {
+    "registerTitle": "Create your account", "create": "Create account",
+    "fields": { "name": "Full name", "phone": "Phone number", "email": "Email address", "nida": "NIDA number (20 digits)", "password": "Password" },
+    "terms": "I accept the terms, including possible legal action for non-payment or fraud.", "truth": "I confirm that my information is true.",
+    "termsLink": "Terms", "privacyLink": "Privacy",
+    "verifyTitle": "Verify your email", "verifyText": "Enter the 6-digit code we sent to your email.", "code": "Code", "verify": "Verify", "resend": "Send a new code",
+    "resendIn": "Send a new code in",
+    "goLogin": "Log in",
+    "show": "Show password", "hide": "Hide password",
+    "rules": { "length": "At least 8 characters", "upper": "One capital letter", "lower": "One small letter", "number": "One number", "symbol": "One symbol, such as @ or #" },
+    "sent": "A new code was sent.", "verified": "Your email is verified.",
+    "errors": {
+      "name": "Enter your full name.", "phone": "Enter a valid phone number.", "email": "Enter a valid email address.", "nida": "NIDA must have 20 digits.", "password": "Your password does not meet the requirements.", "consent": "Tick both boxes.",
+      "tooMany": "Too many new accounts. Try again later.", "exists": "An account with these details already exists.", "server": "We could not create the account. Try again.", "session": "Your verification session ended.",
+      "wrong": "Wrong code.", "expired": "This code is no longer valid. Ask for a new one.", "wait": "Please wait for the countdown to finish.", "mail": "The email could not be sent. Try again."
+    }
+  },
+  "account": {
+    "forgot": "Forgot password?", "loginTitle": "Welcome back", "email": "Email address", "password": "Password", "show": "Show password", "signIn": "Log in", "create": "Create an account",
+    "history": "Recent logins", "ok": "Successful", "failed": "Failed",
+    "location": { "granted": "Location shared", "denied": "Location denied", "unavailable": "Location unavailable", "not_answered": "Location not answered" },
+    "errors": { "invalid": "Wrong email or password.", "limit": "Too many tries. Wait 15 minutes.", "server": "We could not log you in. Try again." }
+  },
+  "table": { "goLive": "Go Live", "search": "Search auctions", "all": "All statuses", "status": "Status", "lots": "Auction lots", "actions": "Actions", "bulk": "Bulk actions", "publish": "Approve and publish", "delete": "Delete", "selected": "selected.", "selectAll": "Select all", "print": "Print", "preview": "Preview", "edit": "Edit", "manage": "Manage lots", "allAuctions": "Total auctions", "selectMatching": "Select all matching filters", "clearSelection": "Clear selection", "ticked": "Records ticked on the pages you visited", "onlyDrafts": "Only drafts can be approved.", "partial": "Some auctions were not published. Each needs a banner and a photo on every lot.", "confirmDelete": "Delete the chosen auctions?", "confirmPublish": "Publish the chosen auctions?", "cancel": "Cancel", "close": "Close", "prev": "Prev", "next": "Next", "total": "Total", "page": "Page", "perPage": "Rows per page", "noMatch": "No auctions match your search.", "done": "Done.", "failed": "It did not work. Try again." },
+  "reset": {
+    "title": "Reset your password", "intro": "Enter your email and we will send you a 6-digit code.", "send": "Send code", "sent": "If an account uses this email, a code is on its way. It can take a minute.", "code": "Code", "password": "New password", "save": "Update password", "done": "Your password is updated. You can log in now.", "back": "Back to log in", "again": "Ask for a new code",
+    "mailSubject": "Reset your GemEx Auctions password", "mailBody": "Use this code to set a new password:", "mailExpiry": "It expires in 10 minutes. If you did not ask for it, ignore this email.",
+    "errors": { "email": "Enter a valid email address.", "code": "The code is wrong or no longer valid.", "password": "Your password does not meet the requirements.", "server": "Something went wrong. Try again." }
+  },
+  "legal": {
+    "draft": "DRAFT REQUIRING LAWYER REVIEW", "termsTitle": "Terms and Conditions", "privacyTitle": "Privacy notice",
+    "terms": ["You must give true and complete information.", "Non-payment or fraud may lead to suspension of your account and legal action."],
+    "privacy": ["We collect your name, phone, email, NIDA number, IP address and, with your permission, login location.", "We use this information to verify accounts, run auctions, send notices and prevent fraud.", "NIDA numbers are stored encrypted. Questions: info@gemexauctions.co.tz."]
+  },
+  "auctioneer": { "title": "My auctions", "create": "New auction", "edit": "Edit auction", "back": "Back to auctions", "empty": "No auctions yet.", "draft": "Draft", "published": "Published", "name": "Title", "description": "Description", "location": "Location", "date": "Start date", "time": "Start time (East Africa Time)", "banner": "Auction banner", "bannerHint": "A wide JPG, PNG or WebP image up to 10 MB.", "bannerRequired": "Add an auction banner.", "bannerFailed": "The auction is saved, but the banner did not upload. Try again.", "uploading": "Uploading", "save": "Save", "errors": { "invalid": "Fill in every field correctly.", "server": "We could not save the auction. Try again." } },
+  "lots": { "title": "Auction lots", "count": "Lots", "add": "Add auction lot", "edit": "Edit auction lot", "back": "Back to auction", "empty": "No auction lots yet.", "name": "Lot name", "category": "Category", "chooseCategory": "Choose a category", "searchCategory": "Search categories", "noCategory": "No category found.", "categoryRequired": "Choose a category.", "description": "Description", "specifications": "Specifications (optional)", "specsHint": "One per line, for example: Weight: 2.5 carats", "details": "Specifications", "startingPrice": "Starting price (TZS)", "bidIncrement": "Bid increment (TZS)", "images": "Photos and videos", "limits": "JPG, PNG or WebP up to 10 MB. MP4 or WebM up to 200 MB.", "imageRequired": "Add at least one photo.", "uploading": "Uploading", "uploadFailed": "The lot is saved, but these files were not uploaded:", "remove": "Remove", "confirmRemove": "Confirm removal", "removeLot": "Remove lot", "view": "View", "main": "Main photo", "makeMain": "Make main", "earlier": "Move earlier", "later": "Move later", "noImage": "No photo", "save": "Save", "saved": "Saved.", "preview": "Preview", "publish": "Publish auction", "unpublish": "Unpublish", "publishBlocked": "Add a banner and at least one photo on every lot before publishing.", "draftPreview": "Draft preview. Only you can see this page.", "otherMedia": "Other auction photos and videos", "errors": { "invalid": "Fill in every field. Prices must be whole numbers above zero.", "server": "We could not save. Try again." } },
+  "home": { "title": "Fine gemstones, fairly auctioned", "text": "Our auctions are being prepared." },
+  "migrations": {
+    "title": "Database migrations",
+    "key": "Secret key",
+    "unlock": "Open",
+    "lock": "Close",
+    "run": "Run pending migrations",
+    "rollback": "Undo the last migration",
+    "rollbackHint": "For development only. This can remove tables and the data in them. Back up the database first.",
+    "confirm": "I want to update the database",
+    "pending": "Pending",
+    "done": "Completed",
+    "success": "Database is up to date.",
+    "errors": {
+      "config": "Set a secret key of at least 16 characters in .env.local.",
+      "key": "Wrong secret key.",
+      "limit": "Too many tries. Wait 15 minutes.",
+      "session": "Your access expired. Enter the key again.",
+      "confirm": "Tick the confirmation box first.",
+      "busy": "Another migration is running.",
+      "database": "Database error. Check that MySQL is running and the database exists.",
+      "failed": "A migration failed. See the server terminal."
+    }
+  }
+}

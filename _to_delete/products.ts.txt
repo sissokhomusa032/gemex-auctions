@@ -1,0 +1,43 @@
+import "server-only";
+import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { getPool } from "./db";
+
+export type ProductInput = { name: string; description: string; specifications: string; startingPrice: number; bidIncrement: number };
+export type Product = ProductInput & { id: number };
+
+const toProduct = (r: RowDataPacket): Product => ({
+  id: Number(r.id), name: r.name, description: r.description, specifications: r.specifications,
+  startingPrice: Number(r.starting_price), bidIncrement: Number(r.bid_increment),
+});
+
+export async function listProducts(auctionId: number) {
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    "SELECT * FROM products WHERE auction_id = ? AND deleted_at IS NULL ORDER BY id", [auctionId]);
+  return rows.map(toProduct);
+}
+
+export async function getProduct(auctionId: number, id: number) {
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    "SELECT * FROM products WHERE id = ? AND auction_id = ? AND deleted_at IS NULL", [id, auctionId]);
+  return rows[0] ? toProduct(rows[0]) : null;
+}
+
+export async function storeProduct(auctionId: number, p: ProductInput, userId: number, id?: number): Promise<number> {
+  const values = [p.name, p.description, p.specifications, p.startingPrice, p.bidIncrement];
+  if (id) {
+    await getPool().execute(
+      `UPDATE products SET name = ?, description = ?, specifications = ?, starting_price = ?, bid_increment = ?, updated_by = ?
+       WHERE id = ? AND auction_id = ? AND deleted_at IS NULL`, [...values, userId, id, auctionId]);
+    return id;
+  }
+  const [result] = await getPool().execute<ResultSetHeader>(
+    `INSERT INTO products (name, description, specifications, starting_price, bid_increment, created_by, auction_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`, [...values, userId, auctionId]);
+  return result.insertId;
+}
+
+export async function removeProduct(auctionId: number, id: number, userId: number) {
+  await getPool().execute(
+    "UPDATE products SET deleted_at = UTC_TIMESTAMP(), deleted_by = ? WHERE id = ? AND auction_id = ? AND deleted_at IS NULL",
+    [userId, id, auctionId]);
+}

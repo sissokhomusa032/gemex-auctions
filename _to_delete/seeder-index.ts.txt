@@ -1,0 +1,19 @@
+// Seeder entry point: npm run seed
+import { getPool } from "@/lib/db";
+import { seedAuctions, verifyAuctions } from "./auction-seeder";
+
+async function main() {
+  const pool = getPool();
+  try {
+    const report = await seedAuctions(pool);
+    await verifyAuctions(pool);
+    if (report.failed) process.exitCode = 1;
+  } finally {
+    await pool.end();
+  }
+}
+
+main().catch((error: Error & { code?: string }) => {
+  console.error("Seeding stopped:", error.code === "ECONNREFUSED" ? "MySQL is not running. Start it in XAMPP." : error.message);
+  process.exitCode = 1;
+});

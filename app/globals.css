@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* Change the whole theme here only. */
+:root {
+  --background: #ffffff;
+  --foreground: #1f3a4d;
+  --surface: #f2f7fa;
+  --border: #dbe7ee;
+  --muted: #4f6272;
+  --primary: #61a1cc;
+  --primary-strong: #2f6f99;
+  --on-primary: #ffffff;
+  --inverse: #24506e;
+  --on-inverse: #ffffff;
+  --danger: #b3261e;
+  --success: #1f6f4a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-on-primary: var(--on-primary);
+  --color-inverse: var(--inverse);
+  --color-on-inverse: var(--on-inverse);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --font-sans: var(--font-manrope), "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: var(--font-marcellus), "Songti SC", "SimSun", serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+@layer components {
+  .btn {
+    @apply relative inline-flex items-center justify-center overflow-hidden rounded-lg px-6 py-3 font-semibold text-on-primary shadow-md transition duration-300 hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 active:scale-[.98] disabled:opacity-50;
+    background: linear-gradient(120deg, var(--primary), var(--primary-strong));
+  }
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--on-primary) 35%, transparent), transparent 65%);
+    transform: translateX(-100%);
+    transition: transform 0.6s;
+  }
+  .btn:hover::after {
+    transform: translateX(100%);
+  }
+  .field {
+    @apply w-full rounded-lg border border-border bg-surface px-4 py-3.5 outline-none transition duration-300 focus:border-primary focus:bg-background focus:ring-4 focus:ring-primary/20;
+  }
+  .nav-link {
+    @apply relative py-1 font-semibold transition-colors hover:text-primary-strong;
+  }
+  .nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    width: 100%;
+    background: var(--primary);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s;
+  }
+  .nav-link:hover::after {
+    transform: scaleX(1);
+  }
+  .hero {
+    background: radial-gradient(circle at 15% 15%, var(--primary), transparent 55%), linear-gradient(140deg, var(--primary-strong), var(--inverse));
+    color: var(--on-inverse);
+  }
+  .rise {
+    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .float {
+    animation: float 7s ease-in-out infinite;
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(24px); }
+}
+
+@keyframes float {
+  50% { transform: translateY(-18px) rotate(5deg); }
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+}
+
+/* A page shown inside the dashboard has no public header or footer. */
+body:has([data-in-dashboard]) > :not(main):not(nextjs-portal) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

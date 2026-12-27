@@ -1,0 +1,29 @@
+"use server";
+
+import { getAuctioneer } from "@/lib/auctions";
+import { changeSession, openSession, type LiveAction } from "@/lib/live";
+
+const isId = (value: number) => Number.isSafeInteger(value) && value > 0;
+const log = (error: unknown) => console.error("Live session failed:", (error as { code?: string }).code);
+
+export async function openLive(auctionId: number) {
+  const user = await getAuctioneer();
+  if (!user || !isId(auctionId)) return null;
+  try {
+    return await openSession(auctionId, user.id);
+  } catch (error) {
+    log(error);
+    return null;
+  }
+}
+
+export async function controlLive(sessionId: number, action: LiveAction) {
+  const user = await getAuctioneer();
+  if (!user || !isId(sessionId) || !["start", "pause", "end"].includes(action)) return { error: "failed" as const };
+  try {
+    return await changeSession(sessionId, action, user);
+  } catch (error) {
+    log(error);
+    return { error: "failed" as const };
+  }
+}
