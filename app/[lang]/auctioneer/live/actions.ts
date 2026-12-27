@@ -2,6 +2,7 @@
 
 import { getAuctioneer } from "@/lib/auctions";
 import { changeSession, openSession, type LiveAction } from "@/lib/live";
+import { presentLot } from "@/lib/stage";
 
 const isId = (value: number) => Number.isSafeInteger(value) && value > 0;
 const log = (error: unknown) => console.error("Live session failed:", (error as { code?: string }).code);
@@ -14,6 +15,17 @@ export async function openLive(auctionId: number) {
   } catch (error) {
     log(error);
     return null;
+  }
+}
+
+export async function present(sessionId: number, lotId: number) {
+  const user = await getAuctioneer();
+  if (!user || !isId(sessionId) || !isId(lotId)) return false;
+  try {
+    return await presentLot(sessionId, lotId, user.id);
+  } catch (error) {
+    log(error);
+    return false;
   }
 }
 

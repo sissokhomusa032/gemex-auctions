@@ -230,6 +230,18 @@ const migrations: Migration[] = [
       await db.query(`DROP TABLE IF EXISTS ${name}`);
     },
   })),
+  {
+    id: "0027_add_live_stage_columns",
+    up: async (db) => {
+      if (await hasColumn(db, "live_sessions", "presented_lot_id")) return;
+      await db.query(`ALTER TABLE live_sessions ADD presented_lot_id BIGINT UNSIGNED NULL,
+        ADD comments_enabled TINYINT(1) NOT NULL DEFAULT 1, ADD pinned_message VARCHAR(500) NULL, ADD pinned_at DATETIME NULL`);
+    },
+    down: async (db) => {
+      if (!(await hasColumn(db, "live_sessions", "presented_lot_id"))) return;
+      await db.query("ALTER TABLE live_sessions DROP COLUMN presented_lot_id, DROP COLUMN comments_enabled, DROP COLUMN pinned_message, DROP COLUMN pinned_at");
+    },
+  },
 ];
 
 async function executedIds(db: PoolConnection): Promise<Set<string>> {

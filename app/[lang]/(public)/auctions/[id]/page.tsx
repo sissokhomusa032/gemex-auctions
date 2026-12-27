@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Countdown } from "@/components/auctions/countdown";
 import { Gallery } from "@/components/auctions/gallery";
+import { PresentedLot } from "@/components/auctions/presented-lot";
 import { WatchLive } from "@/components/auctions/watch-live";
 import { getDictionary } from "@/lib/i18n";
 import { liveSession } from "@/lib/live";
@@ -38,6 +39,7 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
       <p className="mt-2 text-muted">{date.format(auction.startsAt)} · {auction.location}</p>
       <div className="mt-3"><Countdown start={auction.startsAt.getTime()} end={auction.endsAt.getTime()} t={t} /></div>
       {broadcast && <WatchLive auctionId={auction.id} lang={lang} signedIn={user !== null} />}
+      {user && <PresentedLot auctionId={auction.id} lang={lang} t={d.studio} labels={d.lots} />}
       <p className="mt-5 whitespace-pre-line break-words">{auction.description}</p>
       <Gallery items={media} title={auction.title} />
 
