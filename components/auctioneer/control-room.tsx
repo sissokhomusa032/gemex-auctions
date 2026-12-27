@@ -50,7 +50,7 @@ export function ControlRoom({ sessionId, initial, t }: Props) {
     try {
       const result = await controlLive(sessionId, "start");
       if ("error" in result) return setProblem(result.error ?? "failed");
-      if (!("token" in result)) return;
+      if (!result.url || !result.token) return setProblem("failed");
       const next = new Room();
       const count = () => setViewers([...next.remoteParticipants.values()].map((p) => p.name || p.identity));
       next.on(RoomEvent.ParticipantConnected, count).on(RoomEvent.ParticipantDisconnected, count)
