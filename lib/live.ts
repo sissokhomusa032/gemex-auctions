@@ -4,6 +4,7 @@ import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 import { livekitConfig } from "./livekit";
+import { access, joinParticipant } from "./room";
 
 export type LiveStatus = "ready" | "live" | "paused" | "completed" | "cancelled";
 export type LiveAction = "start" | "pause" | "end";
@@ -39,8 +40,11 @@ export async function liveSession(auctionId: number) {
 export async function viewerToken(auctionId: number, user: { id: number; name: string }) {
   const session = await liveSession(auctionId);
   if (!session) return { error: "closed" as const };
+  const allowed = await access(session.id, user.id);
+  if (!allowed || allowed.blocked) return { error: "blocked" as const };
   const config = livekitConfig();
   if (!config) return { error: "failed" as const };
+  await joinParticipant(session.id, user.id);
   const token = new AccessToken(config.apiKey, config.apiSecret, { identity: `viewer-${user.id}`, name: user.name, ttl: "2h" });
   token.addGrant({ roomJoin: true, room: session.room, canPublish: false, canSubscribe: true, canPublishData: false });
   return { url: config.url, token: await token.toJwt() };

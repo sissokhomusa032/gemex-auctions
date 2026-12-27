@@ -14,6 +14,12 @@
   --on-inverse: #ffffff;
   --danger: #b3261e;
   --success: #1f6f4a;
+  /* Live room colours from the Stitch design system. */
+  --stage: #001e30;
+  --tint: #e6f2ff;
+  --success-soft: #e2f4ea;
+  --warning: #8a5300;
+  --warning-soft: #fef3dc;
 }
 
 @theme inline {
@@ -29,6 +35,11 @@
   --color-on-inverse: var(--on-inverse);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-stage: var(--stage);
+  --color-tint: var(--tint);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
   --font-sans: var(--font-manrope), "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-display: var(--font-marcellus), "Songti SC", "SimSun", serif;
 }
@@ -99,6 +110,14 @@ body {
 :focus-visible {
   outline: 2px solid var(--primary-strong);
   outline-offset: 2px;
+}
+
+/* While the live room is on screen it replaces the rest of the auction page. */
+section:has(> [data-live-room]) > :not([data-live-room]) {
+  display: none;
+}
+section:has(> [data-live-room]) {
+  max-width: 90rem;
 }
 
 /* A page shown inside the dashboard has no public header or footer. */

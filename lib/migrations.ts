@@ -242,6 +242,22 @@ const migrations: Migration[] = [
       await db.query("ALTER TABLE live_sessions DROP COLUMN presented_lot_id, DROP COLUMN comments_enabled, DROP COLUMN pinned_message, DROP COLUMN pinned_at");
     },
   },
+  {
+    id: "0028_add_round_outcome",
+    up: async (db) => {
+      if (!(await hasColumn(db, "live_lot_rounds", "outcome"))) await db.query("ALTER TABLE live_lot_rounds ADD outcome VARCHAR(8) NULL");
+    },
+    down: async (db) => {
+      if (await hasColumn(db, "live_lot_rounds", "outcome")) await db.query("ALTER TABLE live_lot_rounds DROP COLUMN outcome");
+    },
+  },
+  {
+    id: "0029_create_live_chat_likes",
+    up: table("live_chat_likes", "chat_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NOT NULL, organization_id BIGINT UNSIGNED NULL, UNIQUE (chat_id, user_id)"),
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS live_chat_likes");
+    },
+  },
 ];
 
 async function executedIds(db: PoolConnection): Promise<Set<string>> {
