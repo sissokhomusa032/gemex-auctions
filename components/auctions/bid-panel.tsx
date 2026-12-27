@@ -6,7 +6,7 @@ import { Avatar, button, clock, lotNumber, Modal, money, pill, plain, Switch, ty
 import type { BidAction } from "@/lib/bids";
 import type { Dictionary } from "@/lib/i18n";
 
-type Props = { stage: Stage; host: boolean; lang: string; t: Dictionary["studio"]; r: Dictionary["room"]; refresh: () => void };
+type Props = { stage: Stage; host: boolean; lang: string; t: Dictionary["studio"]; r: Dictionary["room"]; refresh: () => void; tabs?: React.ReactNode; showHistory?: boolean };
 
 function beep() {
   const audio = new AudioContext();
@@ -20,7 +20,7 @@ function beep() {
   tone.onended = () => void audio.close();
 }
 
-export function BidPanel({ stage, host, lang, t, r, refresh }: Props) {
+export function BidPanel({ stage, host, lang, t, r, refresh, tabs, showHistory = true }: Props) {
   // The first press asks, the second press does it. The amount is fixed when asked.
   const [asking, setAsking] = useState<{ action: BidAction; lotId: number; amount: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function BidPanel({ stage, host, lang, t, r, refresh }: Props) {
     heard.current = highest;
   }, [highest, sound]);
 
-  if (!lot || !bidding) return <section className="bg-surface p-6 text-muted">{r.noLot}</section>;
+  if (!lot || !bidding) return <section className="bg-surface p-4 text-muted sm:p-6">{r.noLot}{tabs}</section>;
 
   const top = bidding.bids[0];
   const { state } = bidding;
@@ -58,7 +58,7 @@ export function BidPanel({ stage, host, lang, t, r, refresh }: Props) {
   }
 
   const action = (kind: BidAction, enabled: boolean, style: string) => (
-    <button type="button" disabled={!enabled || busy} onClick={() => ask(kind)} className={`${button} ${style}`}>{label[kind]}</button>
+    <button type="button" disabled={!enabled || busy} onClick={() => ask(kind)} className={`inline-flex items-center justify-center rounded-lg px-2 py-2 text-xs font-bold disabled:opacity-40 max-lg:min-h-10 max-lg:disabled:hidden ${style}`}>{label[kind]}</button>
   );
 
   return (
@@ -78,20 +78,20 @@ export function BidPanel({ stage, host, lang, t, r, refresh }: Props) {
               {top && <>{t.leading}: <b className="text-foreground">{top.name}</b> · </>}{t.nextMin}: <b className="text-primary-strong">{money(lang, bidding.next)}</b>
             </p>
           </div>
-          <p className="flex flex-wrap justify-between gap-2 text-sm tabular-nums text-muted">
+          <p className="flex flex-wrap justify-between gap-2 text-sm tabular-nums text-muted max-lg:hidden">
             <span>{t.startPrice}: {money(lang, lot.startingPrice)}</span>
             <span>{t.increment}: {money(lang, lot.bidIncrement)} · {t.bids}: {bidding.count}</span>
           </p>
         </>
       ) : (
         <>
-      <p role="status" className={`${pill} self-start border ${tone}`}>{status}</p>
+      <p role="status" className={`rounded-lg border px-3 py-1 text-xs font-bold ${tone}`}>{status}</p>
       <div>
-        <p className="text-sm text-muted">{t.highest}</p>
-        <p className="font-display text-[28px] leading-tight tabular-nums sm:text-4xl">{top ? money(lang, top.amount) : "—"}</p>
-        <p className="text-sm text-muted">{top && <>{t.leading}: <b className="text-foreground">{top.name}</b> · </>}{t.bids}: {bidding.count}</p>
+        <p className="text-xs font-bold text-muted">{t.highest}</p>
+        <p className="font-display text-4xl leading-[44px] tabular-nums">{top ? money(lang, top.amount) : "—"}</p>
+        <p className="text-xs text-muted">{top && <>{t.leading}: <b className="text-foreground">{top.name}</b> · </>}{t.bids}: {bidding.count}</p>
       </div>
-      <dl className="grid grid-cols-2 gap-2 border-y border-border py-2 text-sm tabular-nums">
+      <dl className="grid grid-cols-2 gap-2 border-y border-border py-2 text-xs tabular-nums max-lg:hidden">
         <div><dt className="text-muted">{t.startPrice}</dt><dd className="font-bold">{money(lang, lot.startingPrice)}</dd></div>
         <div><dt className="text-muted">{t.increment}</dt><dd className="font-bold">{money(lang, lot.bidIncrement)}</dd></div>
       </dl>
@@ -114,8 +114,9 @@ export function BidPanel({ stage, host, lang, t, r, refresh }: Props) {
       {state === "sold" && top && <p className="rounded-lg border border-success bg-success-soft p-2 text-sm text-success">{r.winner}: <b>{top.name}</b> · {money(lang, top.amount)}</p>}
       {problem && <p role="alert" className="text-sm text-danger">{problem}</p>}
 
+      {tabs}
       {bidding.bids.length > 0 && (
-        <ol className="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-background px-3">
+        <ol className={`max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-background px-3 ${showHistory ? "" : "max-md:hidden"}`}>
           {bidding.bids.map((bid, index) => (
             <li key={bid.amount} className="flex items-center gap-2 py-2 text-sm">
               <Avatar name={bid.name} small />

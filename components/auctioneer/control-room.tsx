@@ -6,7 +6,7 @@ import { controlLive, present } from "@/app/[lang]/auctioneer/live/actions";
 import { BidPanel } from "@/components/auctions/bid-panel";
 import { Comments } from "@/components/live/comments";
 import { LotView } from "@/components/live/lot-view";
-import { button, clock, Glyph, lotNumber, Modal, money, pill, plain, useStage, type StageLot } from "@/components/live/shared";
+import { clock, Glyph, lotNumber, Modal, money, pill, Switch, Tabs, useStage, type StageLot } from "@/components/live/shared";
 import type { Dictionary } from "@/lib/i18n";
 import type { LiveStatus } from "@/lib/live";
 
@@ -17,6 +17,10 @@ type Props = {
   sessionId: number; auctionId: number; lang: string; initial: LiveStatus; auction: AuctionInfo; lots: StageLot[]; initialLot: number | null;
   t: Dictionary["studio"]; r: Dictionary["room"]; labels: Dictionary["lots"]; published: string; draft: string;
 };
+// Control sizes from the Stitch presenter design.
+const button = "inline-flex items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-40";
+const plain = `${button} border border-border bg-surface hover:border-primary`;
+
 type Problem = "permission" | "config" | "closed" | "failed";
 type Devices = { video: MediaDeviceInfo[]; audio: MediaDeviceInfo[] };
 
@@ -46,6 +50,7 @@ export function ControlRoom(props: Props) {
   const [production, setProduction] = useState(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(0);
+  const [tab, setTab] = useState("lots");
 
   // The lot the auctioneer is looking at is not necessarily the one viewers see.
   const [selected, setSelected] = useState(initialLot ?? lots[0]?.id ?? null);
@@ -167,6 +172,7 @@ export function ControlRoom(props: Props) {
   const progress = new Map(stage?.room.lots.map((item) => [item.id, item]) ?? []);
   const startedAt = stage?.room.startedAt;
   const dark = `${button} bg-inverse text-on-inverse`;
+  const media = "inline-flex items-center gap-1 rounded-lg bg-inverse px-2 py-1 text-xs font-bold text-on-inverse disabled:opacity-40";
 
   return (
     <div className="-m-4 bg-background sm:-m-6">
@@ -175,7 +181,7 @@ export function ControlRoom(props: Props) {
           <span role="status" className={`${pill} uppercase ${status === "live" ? "bg-danger text-on-primary" : "bg-surface"}`}>
             {status === "live" && <span className="size-2 rounded-full bg-on-primary motion-safe:animate-pulse" />}{t[status]}
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 max-md:hidden">
             <h1 className="truncate font-display text-xl">{auction.title}</h1>
             <p className="text-sm tabular-nums text-muted">
               {auction.location}{startedAt && ` · ${r.started} ${clock(lang, startedAt)} EAT`} · {viewers.length} {r.viewers}
@@ -195,16 +201,32 @@ export function ControlRoom(props: Props) {
           {!over && <button type="button" className={`${button} bg-danger text-on-primary`} disabled={busy} onClick={() => setEnding(true)}><Glyph name="stop" />{r.endBroadcast}</button>}
           <button type="button" aria-expanded={production} className={plain} onClick={() => setProduction(!production)}><Glyph name="tune" />{r.production}</button>
         </div>
-        {production && (
-          <p className="w-full border-t border-border pt-2 text-sm text-muted">{r.integrations}: <b>{r.soon}</b></p>
-        )}
       </header>
+
+      {production && (
+        <aside aria-label={r.production} className="fixed inset-y-0 right-0 z-40 w-full max-w-sm overflow-y-auto border-l border-border bg-background p-6 shadow-xl">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl">{r.production}</h2>
+            <button type="button" className={plain} onClick={() => setProduction(false)}>{t.cancel}</button>
+          </div>
+          {[[r.music, r.screenAudio, r.recording], ["YouTube Live", "Facebook Live", "Twitch"]].map((group) => (
+            <ul key={group[0]} className="mt-4 divide-y divide-border border-y border-border">
+              {group.map((name) => (
+                <li key={name} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <span>{name}<span className="block text-xs text-muted">{r.soon}</span></span>
+                  <span className="pointer-events-none opacity-40" inert><Switch on={false} label={name} onChange={() => {}} /></span>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </aside>
+      )}
 
       {(problem || status === "paused") && (
         <p role="alert" className="border-b border-warning bg-warning-soft px-4 py-2 text-warning sm:px-6">{problem ? t[problem] : r.hostPaused}</p>
       )}
 
-      <div className="flex flex-col lg:grid lg:grid-cols-12">
+      <div className="flex flex-col md:grid md:grid-cols-2 lg:grid-cols-12">
         <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:border-r lg:border-border">
           <section className="order-1 bg-stage text-on-inverse">
             <div className="relative aspect-video w-full overflow-hidden">
@@ -217,14 +239,14 @@ export function ControlRoom(props: Props) {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2">
               <div className="flex flex-wrap gap-2">
-                <button type="button" aria-pressed={!muted.video} disabled={!preview} className={dark} onClick={() => toggle("video")}><Glyph name="camera" />{preview && !muted.video ? r.camOn : r.camOff}</button>
-                <button type="button" aria-pressed={!muted.audio} disabled={!preview} className={dark} onClick={() => toggle("audio")}><Glyph name="mic" />{preview && !muted.audio ? r.micOn : r.micOff}</button>
-                <button type="button" aria-pressed={sharing} disabled={connection !== "connected"} className={dark} onClick={share}><Glyph name="screen" />{sharing ? r.stopShare : r.share}</button>
+                <button type="button" aria-pressed={!muted.video} disabled={!preview} className={media} onClick={() => toggle("video")}><Glyph name="camera" />{preview && !muted.video ? r.camOn : r.camOff}</button>
+                <button type="button" aria-pressed={!muted.audio} disabled={!preview} className={media} onClick={() => toggle("audio")}><Glyph name="mic" />{preview && !muted.audio ? r.micOn : r.micOff}</button>
+                <button type="button" aria-pressed={sharing} disabled={connection !== "connected"} className={media} onClick={share}><Glyph name="screen" />{sharing ? r.stopShare : r.share}</button>
               </div>
               <div className="flex min-w-0 flex-wrap gap-2">
                 {(["video", "audio"] as const).map((kind) => devices[kind].length > 0 && preview && (
                   <select key={kind} aria-label={kind === "video" ? r.camera : r.microphone} onChange={(event) => choose(kind, event.target.value)}
-                    className="max-w-48 rounded-lg bg-inverse px-2 py-2 text-sm text-on-inverse">
+                    className="max-w-48 rounded-lg bg-inverse px-2 py-1 text-xs text-on-inverse">
                     {devices[kind].map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
                   </select>
                 ))}
@@ -232,15 +254,17 @@ export function ControlRoom(props: Props) {
             </div>
           </section>
 
-          <section className="order-3 flex flex-col gap-4 p-4 sm:p-6">
+          <Tabs className="order-3 px-4 max-md:hidden md:col-span-2" value={tab} onChange={setTab} tabs={[["lots", labels.title], ["comments", r.comments]]} />
+          <section className={`order-3 flex flex-col gap-4 p-4 sm:p-6 md:col-span-2 ${tab === "lots" ? "" : "max-lg:hidden"}`}>
             {presentFailed && <p role="alert" className="text-danger">{t.presentFailed}</p>}
             {lot && (
               <>
-                <div className="flex items-start gap-4">
-                  <div className="grid size-24 shrink-0 place-content-center overflow-hidden rounded-lg border border-border bg-surface text-muted">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="grid h-20 w-24 shrink-0 place-content-center overflow-hidden rounded-lg border border-border bg-surface text-muted">
                     {lot.media[0] && (lot.media[0].mime.startsWith("video/") ? <Glyph name="play" />
                       // eslint-disable-next-line @next/next/no-img-element
-                      : <img src={`/api/media/${lot.media[0].id}`} alt={lot.name} className="size-24 object-cover" />)}
+                      : <img src={`/api/media/${lot.media[0].id}`} alt={lot.name} className="h-20 w-24 object-cover" />)}
                   </div>
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
@@ -258,6 +282,7 @@ export function ControlRoom(props: Props) {
                   <button type="button" className={dark} disabled={busy || over || presented === lot.id || !!stage?.room.lots.some((item) => item.open)} onClick={() => show(lot.id)}>
                     {presented === lot.id ? t.presenting : t.presentLot}
                   </button>
+                </div>
                 </div>
                 <details key={lot.id}>
                   <summary className="cursor-pointer text-sm font-bold text-primary-strong">{labels.view}</summary>
@@ -299,9 +324,10 @@ export function ControlRoom(props: Props) {
 
         <div className="contents lg:col-span-5 lg:flex lg:flex-col">
           <div className="order-2">
-            {stage && <BidPanel stage={stage} host lang={lang} t={t} r={r} refresh={refresh} />}
+            {stage && <BidPanel stage={stage} host lang={lang} t={t} r={r} refresh={refresh} showHistory={tab === "bids"}
+              tabs={<Tabs className="md:hidden" value={tab} onChange={setTab} tabs={[["lots", labels.title], ["bids", t.bids], ["comments", r.comments]]} />} />}
           </div>
-          <div className="order-4 flex flex-1 flex-col">
+          <div className={`order-4 flex flex-1 flex-col md:col-span-2 ${tab === "comments" ? "" : "max-lg:hidden"}`}>
             {stage && <Comments stage={stage} lang={lang} r={r} refresh={refresh} />}
           </div>
         </div>

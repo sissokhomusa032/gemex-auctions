@@ -33,7 +33,8 @@ export function Comments({ stage, lang, r, refresh }: Props) {
     <section className="flex flex-1 flex-col gap-3 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
         <div className="flex gap-3">
-          {(["comments", "people"] as const).filter((key) => key === "comments" || room.canModerate).map((key) => (
+          {!room.canModerate && <h2 className="font-display text-xl">{r.comments}</h2>}
+          {room.canModerate && (["comments", "people"] as const).map((key) => (
             <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
               className={`border-b-2 pb-1 text-sm font-bold ${tab === key ? "border-primary-strong text-primary-strong" : "border-transparent text-muted"}`}>
               {key === "comments" ? r.comments : `${r.participants} (${room.participants.length})`}

@@ -75,6 +75,18 @@ export function Switch({ on, label, onChange }: { on: boolean; label: string; on
   );
 }
 
+// Phones show one area at a time under the bidding block. Desktop shows everything.
+export function Tabs({ tabs, value, onChange, className = "" }: { tabs: [string, string][]; value: string; onChange: (key: string) => void; className?: string }) {
+  return (
+    <div className={`flex gap-4 border-b border-border lg:hidden ${className}`}>
+      {tabs.map(([key, label]) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+          className={`border-b-2 py-2 text-sm font-bold ${value === key ? "border-primary-strong text-primary-strong" : "border-transparent text-muted"}`}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
 export function Modal({ children }: { children: React.ReactNode }) {
   return (
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-stage/60 p-4">
