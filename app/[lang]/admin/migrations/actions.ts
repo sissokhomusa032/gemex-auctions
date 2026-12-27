@@ -1,21 +1,13 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { grantAccess, hasAccess, revokeAccess } from "@/lib/migration-access";
 import { rollbackLast, runMigrations } from "@/lib/migrations";
 import type { Dictionary } from "@/lib/i18n";
 
 export type Result = { error?: keyof Dictionary["migrations"]["errors"]; success?: boolean };
 
-export async function unlock(_: Result, form: FormData): Promise<Result> {
-  const result = await grantAccess(String(form.get("key") ?? ""));
-  if (result !== "ok") return { error: result };
-  refresh();
-  return {};
-}
-
+// No secret, by the owner's choice: anyone who opens the page can run pending migrations.
 export async function run(_: Result, form: FormData): Promise<Result> {
-  if (!(await hasAccess())) return { error: "session" };
   if (form.get("confirm") !== "on") return { error: "confirm" };
   try {
     const result = await runMigrations();
@@ -26,9 +18,9 @@ export async function run(_: Result, form: FormData): Promise<Result> {
   }
 }
 
-// Undoing a migration can drop tables, so it is only allowed outside production.
+// Undoing a migration can drop tables, so it is never allowed in production.
 export async function rollback(_: Result, form: FormData): Promise<Result> {
-  if (process.env.NODE_ENV === "production" || !(await hasAccess())) return { error: "session" };
+  if (process.env.NODE_ENV === "production") return { error: "failed" };
   if (form.get("confirm") !== "on") return { error: "confirm" };
   try {
     const result = await rollbackLast();
@@ -37,9 +29,4 @@ export async function rollback(_: Result, form: FormData): Promise<Result> {
   } catch {
     return { error: "database" };
   }
-}
-
-export async function lock() {
-  await revokeAccess();
-  refresh();
 }

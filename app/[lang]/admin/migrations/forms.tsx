@@ -2,23 +2,9 @@
 
 import { useActionState } from "react";
 import type { Dictionary } from "@/lib/i18n";
-import { rollback, run, unlock } from "./actions";
+import { rollback, run } from "./actions";
 
 type Props = { t: Dictionary["migrations"] };
-
-export function UnlockForm({ t }: Props) {
-  const [state, action, pending] = useActionState(unlock, {});
-  return (
-    <form action={action} className="space-y-3">
-      <label className="block">
-        {t.key}
-        <input name="key" type="password" required autoComplete="off" className="field mt-1" />
-      </label>
-      {state.error && <p role="alert" className="text-danger">{t.errors[state.error]}</p>}
-      <button className="btn w-full" disabled={pending}>{t.unlock}</button>
-    </form>
-  );
-}
 
 export function RollbackForm({ t }: Props) {
   const [state, action, pending] = useActionState(rollback, {});

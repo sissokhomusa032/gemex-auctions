@@ -1,13 +1,11 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { getDictionary, type Dictionary } from "@/lib/i18n";
-import { hasAccess } from "@/lib/migration-access";
 import { getStatus } from "@/lib/migrations";
-import { lock } from "./actions";
-import { RollbackForm, RunForm, UnlockForm } from "./forms";
+import { RollbackForm, RunForm } from "./forms";
 
 async function Panel({ t }: { t: Dictionary["migrations"] }) {
-  if (!(await hasAccess())) return <UnlockForm t={t} />;
-
+  await connection(); // Read the database on each visit, not at build time.
   const list = await getStatus().catch(() => null);
   if (!list) return <p role="alert" className="text-danger">{t.errors.database}</p>;
 
@@ -23,9 +21,6 @@ async function Panel({ t }: { t: Dictionary["migrations"] }) {
       </ul>
       <RunForm t={t} />
       {process.env.NODE_ENV !== "production" && <RollbackForm t={t} />}
-      <form action={lock}>
-        <button className="text-primary-strong underline">{t.lock}</button>
-      </form>
     </div>
   );
 }
