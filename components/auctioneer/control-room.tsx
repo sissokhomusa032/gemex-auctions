@@ -229,7 +229,7 @@ export function ControlRoom(props: Props) {
       <div className="flex flex-col md:grid md:grid-cols-2 lg:grid-cols-12">
         <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:border-r lg:border-border">
           <section className="order-1 bg-stage text-on-inverse">
-            <div className="relative aspect-video w-full overflow-hidden lg:max-h-[52vh]">
+            <div className="relative aspect-video w-full overflow-hidden">
               <video ref={video} autoPlay muted playsInline className="h-full w-full object-cover" />
               {onScreen && (
                 <p className="absolute bottom-3 left-3 right-3 w-fit rounded-lg bg-stage px-3 py-1 text-xs font-bold">
@@ -254,7 +254,7 @@ export function ControlRoom(props: Props) {
             </div>
           </section>
 
-          <Tabs className="order-3 px-4 max-md:hidden md:col-span-2" value={tab} onChange={setTab} tabs={[["lots", labels.title], ["comments", r.comments]]} />
+          <Tabs className="order-3 px-4 max-md:hidden md:col-span-2 lg:hidden" value={tab} onChange={setTab} tabs={[["lots", labels.title], ["comments", r.comments]]} />
           <section className={`order-3 flex flex-col gap-4 p-4 sm:p-6 md:col-span-2 ${tab === "lots" ? "" : "max-lg:hidden"}`}>
             {presentFailed && <p role="alert" className="text-danger">{t.presentFailed}</p>}
             {lot && (

@@ -70,7 +70,7 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
+        {!room && <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
           <button type="button" aria-label={t.collapse} className="rounded-lg border border-border px-3 py-1.5"
             onClick={() => (!room && window.matchMedia("(min-width: 64rem)").matches ? setCollapsed(!collapsed) : setOpen(true))}><Icon name="menu" /></button>
           <p className="min-w-0 truncate font-display text-xl">{current}</p>
@@ -89,12 +89,12 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
                 onClick={() => logout().then(() => window.location.assign(`/${lang}`))}>{logoutLabel}</button>
             </div>
           </details>
-        </header>
+        </header>}
         <div className="flex-1 p-4 sm:p-6">{children}</div>
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-3 text-xs text-muted sm:px-6">
+        {!room && <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-3 text-xs text-muted sm:px-6">
           <span>© {brand}</span>
           <a href="mailto:info@gemexauctions.co.tz" className="hover:text-primary-strong">info@gemexauctions.co.tz</a>
-        </footer>
+        </footer>}
       </div>
     </div>
   );
