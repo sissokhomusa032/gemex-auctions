@@ -41,6 +41,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# database dumps hold user accounts
+*.sql
+!migrations/*.sql
+
 # uploaded photos and videos are committed; unfinished uploads are not
 /storage/tmp/
 

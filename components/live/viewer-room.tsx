@@ -28,8 +28,9 @@ export function ViewerRoom({ auctionId, userId, lang, auction, autoJoin, t, r }:
   const joinedOnce = useRef(false);
 
   const [state, setState] = useState<"idle" | "connecting" | "watching">("idle");
+  const [linked, setLinked] = useState(false);
   // Connected viewers receive pushes from LiveKit and/or SSE; periodic reads remain the safety net.
-  const { stage, blocked, offline, refresh, signal } = useStage(auctionId, lang, state === "watching" ? 5000 : 2000);
+  const { stage, blocked, offline, refresh, signal } = useStage(auctionId, lang, linked ? 15000 : state === "watching" ? 5000 : 2000);
   const duration = useElapsed(stage?.room.startedAt, stage?.room.pausedSeconds, stage?.room.pausedAt);
   const [problem, setProblem] = useState<"closed" | "failed" | null>(null);
   const [silent, setSilent] = useState(false);
@@ -82,9 +83,16 @@ export function ViewerRoom({ auctionId, userId, lang, auction, autoJoin, t, r }:
   useEffect(() => {
     const source = new EventSource(`/api/live/${auctionId}/events`);
     source.addEventListener("auction", (event) => signal((event as MessageEvent).data));
-    source.onerror = () => refresh();
-    return () => source.close();
-  }, [auctionId, signal, refresh]);
+    source.onopen = () => setLinked(true);
+    source.onerror = () => {
+      setLinked(false);
+      refresh();
+    };
+    return () => {
+      source.close();
+      setLinked(false);
+    };
+  }, [auctionId, sessionId, signal, refresh]);
 
   // Batched attendance heartbeat, used for accurate viewer counts and delivery mode switching.
   useEffect(() => {

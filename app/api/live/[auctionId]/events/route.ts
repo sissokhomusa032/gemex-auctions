@@ -75,6 +75,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/live/
           try { controller.close(); } catch {}
         };
         request.signal.addEventListener("abort", cleanup, { once: true });
+        // The viewer may have left while the first read was still running.
+        if (request.signal.aborted) cleanup();
       } catch {
         closed = true;
         try { controller.close(); } catch {}

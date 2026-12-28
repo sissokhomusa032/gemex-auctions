@@ -1,0 +1,167 @@
+import { createHash, randomBytes } from "node:crypto";
+import { setMaxListeners } from "node:events";
+import { connect } from "./db-env.mjs";
+
+const viewers = Number(process.argv[2] ?? 100);
+const seconds = Number(process.argv[3] ?? 60);
+const base = "https://auctions.samora.co.tz";
+if (!Number.isInteger(viewers) || viewers < 1 || viewers > 1000 || !(seconds >= 20 && seconds <= 240)) {
+  console.log("Usage: node scripts/load-test.mjs [viewers 1-1000] [seconds 20-240]");
+  process.exit(1);
+}
+
+const db = await connect();
+const run = `gemex-test-${Date.now()}`;
+const results = {};
+const stop = new AbortController();
+setMaxListeners(0, stop.signal);
+process.once("SIGINT", () => stop.abort());
+let failures = 0;
+let auction = 0;
+let sessionId = 0;
+
+const sleep = (ms) => new Promise((resolve) => {
+  if (stop.signal.aborted) return resolve();
+  const done = () => {
+    clearTimeout(timer);
+    stop.signal.removeEventListener("abort", done);
+    resolve();
+  };
+  const timer = setTimeout(done, ms);
+  stop.signal.addEventListener("abort", done);
+});
+
+const note = (row, reason, serious) => {
+  row.errors[reason] = (row.errors[reason] ?? 0) + 1;
+  if (serious && ++failures === 50) {
+    console.log("Stopping early: the site is failing.");
+    stop.abort();
+  }
+};
+
+async function call(name, path, token, options = {}) {
+  const row = (results[name] ??= { times: [], errors: {} });
+  const start = performance.now();
+  try {
+    const response = await fetch(`${base}${path}`, {
+      ...options,
+      headers: { Cookie: `session=${token}`, ...options.headers },
+      signal: AbortSignal.timeout(15000),
+    });
+    await response.arrayBuffer();
+    row.times.push(performance.now() - start);
+    if (!response.ok && response.status !== 304) note(row, response.status, response.status >= 500 || response.status === 429);
+    return response;
+  } catch (error) {
+    note(row, error.name, true);
+    return null;
+  }
+}
+
+async function live(token) {
+  const row = (results.live ??= { opened: 0, errors: {} });
+  try {
+    const response = await fetch(`${base}/api/live/${auction}/events`, { headers: { Cookie: `session=${token}` }, signal: stop.signal });
+    if (!response.ok) return note(row, response.status, true);
+    row.opened++;
+    for await (const chunk of response.body) void chunk;
+  } catch (error) {
+    if (!stop.signal.aborted) note(row, error.name, true);
+  }
+}
+
+async function every(ms, work) {
+  await sleep(Math.random() * ms);
+  while (!stop.signal.aborted) {
+    await work();
+    await sleep(ms);
+  }
+}
+
+async function viewer(token) {
+  await sleep(Math.random() * 10000);
+  if (stop.signal.aborted) return;
+  let etag = "";
+  const state = async () => {
+    const response = await call("state", `/api/live/${auction}/state?lang=en`, token, { headers: etag ? { "If-None-Match": etag } : {} });
+    etag = response?.headers.get("etag") ?? etag;
+  };
+  await state();
+  await Promise.all([
+    live(token),
+    every(15000, state),
+    every(20000, () => call("stream", `/api/live/${auction}/stream`, token)),
+    every(10000, () => call("heartbeat", `/api/live/${auction}/heartbeat`, token, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId }),
+    })),
+  ]);
+}
+
+async function addUser(label) {
+  const [user] = await db.execute(
+    "INSERT INTO users (full_name, email, password_hash, email_verified_at, role) VALUES (?, ?, 'x', UTC_TIMESTAMP(), 'user')",
+    [`${run}-${label}`, `${run}-${label}@example.invalid`]);
+  return user.insertId;
+}
+
+try {
+  console.log(`Creating a test auction and ${viewers} test viewers...`);
+  const owner = await addUser("owner");
+  const [categories] = await db.execute("SELECT id FROM auction_categories WHERE deleted_at IS NULL ORDER BY id LIMIT 1");
+  const category = categories[0].id;
+  const [made] = await db.execute(
+    "INSERT INTO auctions (title, description, location, starts_at, published_at, category_id, created_by) VALUES (?, 'Test', 'Test', UTC_TIMESTAMP(), UTC_TIMESTAMP(), ?, ?)",
+    [run, category, owner]);
+  auction = made.insertId;
+  const [lot] = await db.execute(
+    "INSERT INTO auction_lots (auction_id, category_id, name, description, specifications, starting_price, bid_increment, created_by) VALUES (?, ?, 'Test lot', '', '', '1000.00', '500.00', ?)",
+    [auction, category, owner]);
+  const [session] = await db.execute(
+    "INSERT INTO live_sessions (auction_id, room_name, status, started_by, started_at, presented_lot_id, state_version, created_by) VALUES (?, ?, 'live', ?, UTC_TIMESTAMP(), ?, 1, ?)",
+    [auction, run, owner, lot.insertId, owner]);
+  sessionId = session.insertId;
+
+  const tokens = [];
+  for (let i = 0; i < viewers && !stop.signal.aborted; i++) {
+    const id = await addUser(i);
+    const token = randomBytes(32).toString("base64url");
+    await db.execute(
+      "INSERT INTO sessions (user_id, token_hash, expires_at, created_by) VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 DAY, ?)",
+      [id, createHash("sha256").update(token).digest("hex"), id]);
+    tokens.push(token);
+  }
+
+  const first = await fetch(`${base}/api/live/${auction}/state?lang=en`, { headers: { Cookie: `session=${tokens[0]}` } });
+  if (!first.ok) throw new Error(`The live site answered ${first.status}. Check that your .env files use the live database.`);
+
+  console.log(`Testing ${base} for ${seconds} seconds. Press Ctrl+C to stop.`);
+  const all = Promise.all(tokens.map(viewer));
+  await sleep(seconds * 1000);
+  stop.abort();
+  await all;
+
+  for (const [name, row] of Object.entries(results)) {
+    if (name === "live") {
+      console.log(`live connections: ${row.opened}/${viewers} opened, errors ${JSON.stringify(row.errors)}`);
+      continue;
+    }
+    const times = row.times.sort((a, b) => a - b);
+    const at = (part) => Math.round(times[Math.floor((times.length - 1) * part)] ?? 0);
+    console.log(`${name}: ${times.length} answers, half under ${at(0.5)} ms, 95% under ${at(0.95)} ms, errors ${JSON.stringify(row.errors)}`);
+  }
+} finally {
+  console.log("Cleaning up...");
+  const clean = (sql, value) => db.execute(sql, [value]).catch((error) => console.log("Cleanup failed:", error.code));
+  if (sessionId) {
+    await clean("UPDATE live_sessions SET status = 'completed', deleted_at = UTC_TIMESTAMP() WHERE id = ?", sessionId);
+    for (const table of ["live_viewer_heartbeats", "live_auction_state", "live_participants", "live_events"])
+      await clean(`UPDATE ${table} SET deleted_at = UTC_TIMESTAMP() WHERE session_id = ?`, sessionId);
+  }
+  if (auction) {
+    await clean("UPDATE auction_lots SET deleted_at = UTC_TIMESTAMP() WHERE auction_id = ?", auction);
+    await clean("UPDATE auctions SET deleted_at = UTC_TIMESTAMP() WHERE id = ?", auction);
+  }
+  await clean("UPDATE sessions s JOIN users u ON u.id = s.user_id SET s.deleted_at = UTC_TIMESTAMP() WHERE u.email LIKE ?", `${run}-%`);
+  await clean("UPDATE users SET deleted_at = UTC_TIMESTAMP() WHERE email LIKE ?", `${run}-%`);
+  await db.end();
+}

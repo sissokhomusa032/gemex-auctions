@@ -79,7 +79,7 @@ export function useStage(auctionId: number, lang: string, every = 3000) {
         if (etag.current) headers["If-None-Match"] = etag.current;
         const response = await fetch(`/api/live/${auctionId}/state?lang=${lang}`, { cache: "no-store", headers });
         const tag = response.headers.get("ETag");
-        if (tag) etag.current = tag;
+        if (tag && active) etag.current = tag;
         if (active) {
           setOffline(response.status >= 500);
           setBlocked(response.status === 403);
@@ -125,7 +125,7 @@ export function useStage(auctionId: number, lang: string, every = 3000) {
     } else {
       // Lot, status, round or winner changed: resynchronize from the database immediately.
       etag.current = "";
-      reread(0);
+      reread(Math.random() * 500);
     }
   }, [reread]);
 
