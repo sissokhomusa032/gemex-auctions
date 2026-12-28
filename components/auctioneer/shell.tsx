@@ -24,7 +24,7 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
       { label: t.live, icon: "live", href: `${base}/live` },
     ] },
     { title: t.groupInsights, items: [
-      { label: t.attendees, icon: "attendees", href: `${base}/soon/attendees` },
+      { label: t.attendees, icon: "attendees", href: `${base}/attendance` },
       { label: t.analytics, icon: "analytics", href: `${base}/report` },
     ] },
     { title: t.groupAccount, items: [

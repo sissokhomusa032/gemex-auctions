@@ -7,7 +7,7 @@ import { isLocale } from "@/lib/i18n";
 import { getSession } from "@/lib/live";
 import { formatTzs, fromCents, toCents } from "@/lib/money";
 import { presenterStage } from "@/lib/stage";
-import { sessionReport } from "@/lib/report";
+import { attendance, sessionReport } from "@/lib/report";
 import actions from "@/locales/report-actions.json";
 import text from "@/locales/report.json";
 
@@ -65,6 +65,7 @@ async function Report({ params }: { params: Promise<{ lang: string; id: string }
   const t = text[lang], a: Record<string, string> = actions[lang];
   const r = await sessionReport(session.id);
   const stage = await presenterStage(session.id, user.id);
+  const attendees = (await attendance(user.id)).filter((p) => p.sessionId === session.id).length;
   // Confirmed sales only, added as whole cents.
   const sales = formatTzs(fromCents(r.rounds.reduce((sum, x) => sum + toCents(String(x.amount ?? "0")), BigInt(0))), lang);
   const format = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "medium", timeZone: "Africa/Dar_es_Salaam" });
@@ -111,6 +112,7 @@ async function Report({ params }: { params: Promise<{ lang: string; id: string }
 
       <Part title={t.viewers}>
         <Figures items={[
+          [{ en: "Attendees", sw: "Wahudhuriaji", zh: "出席人数" }[lang], <Link key="a" href={`/${lang}/auctioneer/attendance?session=${session.id}`} className="nav-link">{attendees}</Link>],
           [t.unique, r.unique], [t.visits, r.visitCount], [t.current, r.current], [t.peak, r.peak], [t.average, duration(r.average)],
         ]} />
         <Table empty={a.none} head={[t.name, t.visits, t.duration, t.current]}

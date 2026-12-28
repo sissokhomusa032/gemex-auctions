@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { getAuctioneer } from "@/lib/auctions";
 import { isLocale } from "@/lib/i18n";
 import { formatTzs } from "@/lib/money";
-import { reportSessions } from "@/lib/report";
+import { attendance, reportSessions } from "@/lib/report";
 import actions from "@/locales/report-actions.json";
 import text from "@/locales/report.json";
 import "@/components/auctioneer/auction-table.css";
@@ -27,10 +27,12 @@ async function Insights({ params }: { params: Promise<{ lang: string }> }) {
   if (!isLocale(lang)) notFound();
   const w = words[lang], t = text[lang], a: Record<string, string> = actions[lang];
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
-  const sessions = await reportSessions(user.id);
+  const [sessions, attended] = await Promise.all([reportSessions(user.id), attendance(user.id)]);
+  const viewers = new Map<number, number>();
+  for (const p of attended) viewers.set(p.sessionId, (viewers.get(p.sessionId) ?? 0) + 1);
   const onAir = sessions.find((s) => s.status === "live" || s.status === "paused");
-  const total = (key: "viewers" | "bids" | "sold") => sessions.reduce((sum, s) => sum + s[key], 0);
-  const cards: [string, number][] = [[w.sessions, sessions.length], [t.viewers, total("viewers")], [t.accepted, total("bids")], [t.sold, total("sold")]];
+  const total = (key: "bids" | "sold") => sessions.reduce((sum, s) => sum + s[key], 0);
+  const cards: [string, number][] = [[w.sessions, sessions.length], [t.viewers, attended.length], [t.accepted, total("bids")], [t.sold, total("sold")]];
 
   return (
     <div className="erp-page">
@@ -56,7 +58,7 @@ async function Insights({ params }: { params: Promise<{ lang: string }> }) {
           {sessions.map((s) => {
             const running = s.status === "live" || s.status === "paused";
             const figures: [string, string | number][] = [
-              [t.viewers, s.viewers], [t.total, s.start ? duration(s.seconds) : "—"], [t.accepted, s.bids], [t.sold, s.sold], [w.sales, formatTzs(s.sales, lang)],
+              [t.viewers, viewers.get(s.id) ?? 0], [t.total, s.start ? duration(s.seconds) : "—"], [t.accepted, s.bids], [t.sold, s.sold], [w.sales, formatTzs(s.sales, lang)],
             ];
             return (
               <li key={s.id} className="grid gap-3 rounded-lg border border-border bg-background p-4">

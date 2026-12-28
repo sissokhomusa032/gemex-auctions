@@ -2,12 +2,37 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 
+// One row per person per live session. LiveKit join and leave times come first. A signed-in viewer without them
+// (large-audience video, or a missed LiveKit message) is counted from the page's heartbeat while the session was on.
+export async function attendance(userId: number) {
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    `SELECT p.session_id, p.user_id, u.full_name, a.title, s.started_at, MIN(p.joined) AS joined, MAX(p.seen) AS seen,
+       SUM(GREATEST(0, TIMESTAMPDIFF(SECOND, p.joined, p.seen))) AS seconds
+     FROM (
+       SELECT v.session_id, v.user_id, v.joined_at AS joined, COALESCE(v.left_at, s.ended_at, UTC_TIMESTAMP()) AS seen
+       FROM live_visits v JOIN live_sessions s ON s.id = v.session_id WHERE v.role = 'viewer' AND v.deleted_at IS NULL
+       UNION ALL
+       SELECT h.session_id, h.user_id, GREATEST(h.created_at, s.started_at), LEAST(h.last_seen_at, COALESCE(s.ended_at, h.last_seen_at))
+       FROM live_viewer_heartbeats h JOIN live_sessions s ON s.id = h.session_id
+       WHERE h.deleted_at IS NULL AND h.last_seen_at >= s.started_at AND h.created_at <= COALESCE(s.ended_at, UTC_TIMESTAMP())
+         AND NOT EXISTS (SELECT 1 FROM live_visits v WHERE v.session_id = h.session_id AND v.user_id = h.user_id
+           AND v.role = 'viewer' AND v.deleted_at IS NULL)
+     ) p
+     JOIN live_sessions s ON s.id = p.session_id JOIN auctions a ON a.id = s.auction_id JOIN users u ON u.id = p.user_id
+     WHERE a.created_by = ? AND p.user_id <> a.created_by AND s.deleted_at IS NULL AND a.deleted_at IS NULL
+     GROUP BY p.session_id, p.user_id, u.full_name, a.title, s.started_at
+     ORDER BY p.session_id DESC, joined`, [userId]);
+  return rows.map((r) => ({
+    sessionId: Number(r.session_id), userId: Number(r.user_id), name: String(r.full_name), title: String(r.title),
+    start: r.started_at as Date | null, joined: r.joined as Date, seen: r.seen as Date, seconds: Number(r.seconds),
+  }));
+}
+
 // The auctioneer's own broadcasts, newest first.
 export async function reportSessions(userId: number) {
   const [rows] = await getPool().execute<RowDataPacket[]>(
     `SELECT s.id, s.status, s.started_at, s.auction_id, a.title,
        TIMESTAMPDIFF(SECOND, s.started_at, COALESCE(s.ended_at, UTC_TIMESTAMP())) AS seconds,
-       (SELECT COUNT(DISTINCT v.user_id) FROM live_visits v WHERE v.session_id = s.id AND v.role = 'viewer' AND v.deleted_at IS NULL) AS viewers,
        (SELECT COUNT(*) FROM live_bids b JOIN live_lot_rounds r ON r.id = b.round_id
          WHERE r.session_id = s.id AND r.deleted_at IS NULL AND b.deleted_at IS NULL) AS bids,
        (SELECT COUNT(*) FROM live_lot_rounds r WHERE r.session_id = s.id AND r.outcome = 'sold' AND r.deleted_at IS NULL) AS sold,
@@ -17,7 +42,7 @@ export async function reportSessions(userId: number) {
      WHERE a.created_by = ? AND s.deleted_at IS NULL AND a.deleted_at IS NULL ORDER BY s.id DESC LIMIT 200`, [userId]);
   return rows.map((r) => ({
     id: Number(r.id), auctionId: Number(r.auction_id), status: String(r.status), start: r.started_at as Date | null, title: String(r.title),
-    seconds: Number(r.seconds ?? 0), viewers: Number(r.viewers), bids: Number(r.bids), sold: Number(r.sold), sales: String(r.sales ?? "0"),
+    seconds: Number(r.seconds ?? 0), bids: Number(r.bids), sold: Number(r.sold), sales: String(r.sales ?? "0"),
   }));
 }
 
