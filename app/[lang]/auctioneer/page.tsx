@@ -6,6 +6,7 @@ import { Bars, Panel, Stat } from "@/components/auctioneer/widgets";
 import { getAuctioneer } from "@/lib/auctions";
 import { getOverview } from "@/lib/dashboard";
 import { getDictionary } from "@/lib/i18n";
+import { attendance, reportSessions } from "@/lib/report";
 
 async function Overview({ params }: { params: PageProps<"/[lang]/auctioneer">["params"] }) {
   await connection();
@@ -13,7 +14,8 @@ async function Overview({ params }: { params: PageProps<"/[lang]/auctioneer">["p
   const user = await getAuctioneer();
   if (!user) redirect(`/${lang}/login?next=/${lang}/auctioneer`);
 
-  const data = await getOverview(user.id);
+  const [data, sessions, attended] = await Promise.all([getOverview(user.id), reportSessions(user.id), attendance(user.id)]);
+  const onAir = sessions.filter((s) => s.status === "live" || s.status === "paused");
   const d = getDictionary(lang);
   const t = d.dashboard;
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
@@ -30,15 +32,13 @@ async function Overview({ params }: { params: PageProps<"/[lang]/auctioneer">["p
         ))}
       </ul>
     );
-  const pending = <p className="text-muted">{t.pending}</p>;
-
   return (
     <div className="mx-auto grid max-w-6xl gap-4">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
         <Stat label={t.total} value={data.total} />
         <Stat label={t.upcoming} value={data.upcoming} />
-        <Stat label={t.live} value={null} note={t.pending} />
-        <Stat label={t.attendees} value={null} note={t.pending} />
+        <Stat label={t.live} value={onAir.length} />
+        <Stat label={t.attendees} value={attended.length} />
         <Stat label={t.gems} value={data.lots} />
       </div>
       <div className="flex flex-wrap gap-3">
@@ -47,13 +47,21 @@ async function Overview({ params }: { params: PageProps<"/[lang]/auctioneer">["p
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={t.schedule}>{list(data.schedule)}</Panel>
-        <Panel title={t.live}>{pending}</Panel>
+        <Panel title={t.live}>
+          {!onAir.length ? <p className="text-muted">{t.empty}</p> : onAir.map((s) => (
+            <Link key={s.id} href={`/${lang}/auctioneer/live/${s.id}`} className="block py-2 font-semibold hover:text-primary-strong">{s.title}</Link>
+          ))}
+        </Panel>
         <Panel title={t.activity}><Bars data={data.months} empty={t.empty} /></Panel>
         <Panel title={t.status}>
           <Bars empty={t.empty} data={[{ label: t.draft, value: data.draft }, { label: t.upcoming, value: data.upcoming }, { label: t.past, value: data.past }]} />
         </Panel>
         <Panel title={t.recent}>{list(data.recent)}</Panel>
-        <Panel title={t.attendees}>{pending}</Panel>
+        <Panel title={t.attendees}>
+          <Link href={`/${lang}/auctioneer/attendance`}>
+            <Bars empty={t.empty} data={sessions.slice(0, 5).map((s) => ({ label: s.title, value: attended.filter((p) => p.sessionId === s.id).length }))} />
+          </Link>
+        </Panel>
       </div>
     </div>
   );

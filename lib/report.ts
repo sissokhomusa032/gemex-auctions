@@ -28,6 +28,34 @@ export async function attendance(userId: number) {
   }));
 }
 
+// Every item of one auction (catalogue and added during a live session) with its bids, highest first.
+// The caller must check that the user owns this auction.
+export async function auctionItems(auctionId: number) {
+  const q = async (sql: string, values = [auctionId]) => (await getPool().execute<RowDataPacket[]>(sql, values))[0];
+  const [items, rounds, bids, winners] = await Promise.all([
+    q(`SELECT 'lot' AS source, id, name FROM auction_lots WHERE auction_id = ? AND deleted_at IS NULL
+       UNION ALL SELECT 'manual', id, lot_number FROM live_manual_lots WHERE auction_id = ? AND deleted_at IS NULL`, [auctionId, auctionId]),
+    q(`SELECT IF(manual_lot_id IS NULL, 'lot', 'manual') AS source, COALESCE(manual_lot_id, lot_id) AS item, status, outcome
+       FROM live_lot_rounds WHERE auction_id = ? AND deleted_at IS NULL ORDER BY id`),
+    q(`SELECT IF(b.manual_lot_id IS NULL, 'lot', 'manual') AS source, COALESCE(b.manual_lot_id, b.lot_id) AS item, b.amount, b.created_at, u.full_name
+       FROM live_bids b JOIN users u ON u.id = b.user_id WHERE b.auction_id = ? AND b.deleted_at IS NULL ORDER BY b.amount DESC, b.id`),
+    q(`SELECT IF(w.manual_lot_id IS NULL, 'lot', 'manual') AS source, COALESCE(w.manual_lot_id, w.lot_id) AS item, w.amount, u.full_name
+       FROM live_lot_results w JOIN users u ON u.id = w.winner_user_id WHERE w.auction_id = ? AND w.deleted_at IS NULL`),
+  ]);
+  const of = (rows: RowDataPacket[], source: string, id: number) => rows.filter((r) => r.source === source && Number(r.item) === id);
+  return items.map((i) => {
+    const source = String(i.source), id = Number(i.id);
+    const round = of(rounds, source, id).at(-1);
+    const winner = of(winners, source, id)[0];
+    return {
+      key: `${source}-${id}`, name: String(i.name), added: source === "manual",
+      result: !round ? "waiting" : round.status === "open" ? "open" : String(round.outcome ?? "closed"),
+      winner: winner ? { name: String(winner.full_name), amount: String(winner.amount) } : null,
+      bids: of(bids, source, id).map((b) => ({ name: String(b.full_name), amount: String(b.amount), at: b.created_at as Date })),
+    };
+  });
+}
+
 // The auctioneer's own broadcasts, newest first.
 export async function reportSessions(userId: number) {
   const [rows] = await getPool().execute<RowDataPacket[]>(

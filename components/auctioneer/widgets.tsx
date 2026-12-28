@@ -16,18 +16,18 @@ export function Stat({ label, value, note }: { label: string; value: number | nu
   );
 }
 
-export function Bars({ data, empty }: { data: { label: string; value: number }[]; empty: string }) {
+export function Bars({ data, empty }: { data: { label: string; value: number; text?: string }[]; empty: string }) {
   const max = Math.max(0, ...data.map((d) => d.value));
   if (!max) return <p className="text-muted">{empty}</p>;
   return (
     <ul className="grid gap-3">
-      {data.map((d) => (
-        <li key={d.label} className="grid grid-cols-[6rem_1fr_2rem] items-center gap-2 text-sm">
-          <span>{d.label}</span>
+      {data.map((d, i) => (
+        <li key={i} className="grid grid-cols-[minmax(6rem,9rem)_1fr_auto] items-center gap-2 text-sm">
+          <span className="truncate" title={d.label}>{d.label}</span>
           <span className="h-3 overflow-hidden rounded-full bg-surface">
             <span className="block h-full rounded-full bg-primary" style={{ width: `${(d.value / max) * 100}%` }} />
           </span>
-          <span className="text-right font-semibold">{d.value}</span>
+          <span className="text-right font-semibold tabular-nums">{d.text ?? d.value}</span>
         </li>
       ))}
     </ul>
