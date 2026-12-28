@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { openLive } from "@/app/[lang]/auctioneer/live/actions";
 import { PublishButton, RemoveLot } from "@/components/auctioneer/lot-actions";
 import { MediaGrid } from "@/components/auctioneer/media-grid";
 import { Countdown } from "@/components/auctions/countdown";
@@ -55,6 +56,15 @@ async function Manage({ params }: { params: PageProps<"/[lang]/auctioneer/[id]">
             <Link href={`/${lang}/auctions/${auction.id}`} className={outline}>{t.preview}</Link>
             <Link href={`/${lang}/auctioneer/${auction.id}/edit`} className={outline}>{a.edit}</Link>
             <PublishButton auctionId={auction.id} published={auction.published} t={t} />
+            {auction.published && (
+              <form action={async () => {
+                "use server";
+                const session = await openLive(auction.id);
+                if (session) redirect(`/${lang}/auctioneer/live/${session}`);
+              }}>
+                <button type="submit" className="btn">{d.table.goLive}</button>
+              </form>
+            )}
           </div>
         </div>
       </div>

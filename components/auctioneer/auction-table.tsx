@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { changeAuctions, type ChangeResult } from "@/app/[lang]/auctioneer/actions";
-import { openLive } from "@/app/[lang]/auctioneer/live/actions";
 import { AuctionForm } from "@/components/auctioneer/auction-form";
 import { Icon } from "@/components/ui/icons";
 import type { Dictionary } from "@/lib/i18n";
@@ -147,16 +146,8 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
   const tick = (row: AuctionRow) => bulk && (
     <input type="checkbox" aria-label={row.title} disabled={!canSelect(row)} checked={selected.includes(row.id)} onChange={() => toggle(row.id)} />
   );
-  const goLive = (id: number) => start(async () => {
-    const session = await openLive(id).catch(() => null);
-    if (session) router.push(`/${lang}/auctioneer/live/${session}`);
-    else setMessage("failed");
-  });
   const actions = (row: AuctionRow) => (
     <div className="erp-actions">
-      {row.published && (
-        <button type="button" className="erp-btn is-primary" disabled={busy} onClick={() => goLive(row.id)}><Icon name="live" className="size-4" />{t.goLive}</button>
-      )}
       <Link href={`/${lang}/auctioneer/${row.id}`} className="erp-icon" title={t.preview} aria-label={t.preview}><Icon name="view" className="size-4" /></Link>
       <Link href={`/${lang}/auctioneer/${row.id}`} className="erp-icon" title={t.manage} aria-label={t.manage}><Icon name="products" className="size-4" /></Link>
       <Link href={`/${lang}/auctioneer/${row.id}/edit`} className="erp-icon" title={t.edit} aria-label={t.edit}><Icon name="edit" className="size-4" /></Link>
