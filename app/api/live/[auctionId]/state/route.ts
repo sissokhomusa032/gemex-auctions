@@ -26,7 +26,10 @@ export async function GET(request: Request, { params }: RouteContext<"/api/live/
     const index = lots.findIndex((item) => item.id === stage.lotId);
     if (index >= 0) lot = { ...lots[index], source: "lot" as const, number: String(index + 1).padStart(3, "0"), media: await listLotMedia(lots[index].id) };
   }
-  const bidding = lot ? await getBidding(Number(auctionId), lot, user.id) : null;
+  // getBidding needs only these fields; the rest of the lot is for the response.
+  const bidding = lot
+    ? await getBidding(Number(auctionId), { source: lot.source, id: lot.id, startingPrice: lot.startingPrice, bidIncrement: lot.bidIncrement }, user.id)
+    : null;
   const room = await roomState(stage.sessionId, allowed, lang);
   return Response.json({ sessionId: stage.sessionId, status: stage.status, lot, bidding, room }, { headers: { "Cache-Control": "no-store" } });
 }
