@@ -1,0 +1,18 @@
+-- 0032: One row per LiveKit connection, so every visit keeps its own join and leave time.
+CREATE TABLE IF NOT EXISTS live_visits (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  organization_id BIGINT UNSIGNED NULL,
+  session_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  participant_sid VARCHAR(64) NOT NULL UNIQUE,
+  role VARCHAR(12) NOT NULL,
+  joined_at DATETIME NOT NULL,
+  left_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_by BIGINT UNSIGNED NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_by BIGINT UNSIGNED NULL,
+  deleted_at DATETIME NULL,
+  deleted_by BIGINT UNSIGNED NULL,
+  INDEX (session_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

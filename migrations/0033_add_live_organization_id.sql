@@ -1,0 +1,11 @@
+-- 0033: Add organization_id to the first live tables created without it.
+ALTER TABLE live_sessions ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_participants ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_events ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_lot_rounds ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_bids ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_lot_results ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_chat ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_moderators ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_webhooks ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
+ALTER TABLE live_manual_lots ADD COLUMN IF NOT EXISTS organization_id BIGINT UNSIGNED NULL;
