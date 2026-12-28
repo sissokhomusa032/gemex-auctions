@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { getAuctioneer } from "@/lib/auctions";
 import { isLocale } from "@/lib/i18n";
 import { getSession } from "@/lib/live";
+import { formatTzs, fromCents, toCents } from "@/lib/money";
+import { presenterStage } from "@/lib/stage";
 import { sessionReport } from "@/lib/report";
 import actions from "@/locales/report-actions.json";
 import text from "@/locales/report.json";
@@ -62,6 +64,9 @@ async function Report({ params }: { params: Promise<{ lang: string; id: string }
 
   const t = text[lang], a: Record<string, string> = actions[lang];
   const r = await sessionReport(session.id);
+  const stage = await presenterStage(session.id, user.id);
+  // Confirmed sales only, added as whole cents.
+  const sales = formatTzs(fromCents(r.rounds.reduce((sum, x) => sum + toCents(String(x.amount ?? "0")), BigInt(0))), lang);
   const format = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "medium", timeZone: "Africa/Dar_es_Salaam" });
   const date = (value: Date | null) => (value ? format.format(value) : "—");
 
@@ -91,6 +96,10 @@ async function Report({ params }: { params: Promise<{ lang: string; id: string }
         <Link href={`/${lang}/auctioneer/report`} className="nav-link">← {t.title}</Link>
         <h1 className="mt-2 text-xl font-semibold">{session.title}</h1>
         <p className="text-sm text-muted">{session.location}</p>
+        <div className="mt-3 flex flex-wrap gap-4">
+          {stage && <Link href={`/${lang}/auctioneer/${stage.auctionId}`} className="nav-link">{{ en: "Preview auction", sw: "Angalia mnada", zh: "预览拍卖" }[lang]}</Link>}
+          {["ready", "live", "paused"].includes(session.status) && <Link href={`/${lang}/auctioneer/live/${session.id}`} className="nav-link">{{ en: "Open live room", sw: "Fungua chumba cha mnada", zh: "进入直播间" }[lang]}</Link>}
+        </div>
       </div>
 
       <Part title={t.summary}>
@@ -114,6 +123,7 @@ async function Report({ params }: { params: Promise<{ lang: string; id: string }
         <Figures items={[
           [t.presented, r.presented], [t.opened, r.opened], [t.closed, r.closed], [t.accepted, r.accepted],
           [t.rejected, r.rejected], [t.sold, r.sold], [t.unsold, r.unsold],
+          [{ en: "Sales", sw: "Mauzo", zh: "成交额" }[lang], sales],
         ]} />
         <Table empty={a.none} head={[t.lot, t.opens, t.closes, t.bids, t.result, t.winner, t.amount]}
           rows={r.rounds.map((x) => [

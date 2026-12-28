@@ -5,9 +5,20 @@ import { getPool } from "./db";
 // The auctioneer's own broadcasts, newest first.
 export async function reportSessions(userId: number) {
   const [rows] = await getPool().execute<RowDataPacket[]>(
-    `SELECT s.id, s.status, s.started_at, a.title FROM live_sessions s JOIN auctions a ON a.id = s.auction_id
+    `SELECT s.id, s.status, s.started_at, s.auction_id, a.title,
+       TIMESTAMPDIFF(SECOND, s.started_at, COALESCE(s.ended_at, UTC_TIMESTAMP())) AS seconds,
+       (SELECT COUNT(DISTINCT v.user_id) FROM live_visits v WHERE v.session_id = s.id AND v.role = 'viewer' AND v.deleted_at IS NULL) AS viewers,
+       (SELECT COUNT(*) FROM live_bids b JOIN live_lot_rounds r ON r.id = b.round_id
+         WHERE r.session_id = s.id AND r.deleted_at IS NULL AND b.deleted_at IS NULL) AS bids,
+       (SELECT COUNT(*) FROM live_lot_rounds r WHERE r.session_id = s.id AND r.outcome = 'sold' AND r.deleted_at IS NULL) AS sold,
+       (SELECT SUM(w.amount) FROM live_lot_results w JOIN live_lot_rounds r ON r.id = w.round_id
+         WHERE r.session_id = s.id AND r.deleted_at IS NULL) AS sales
+     FROM live_sessions s JOIN auctions a ON a.id = s.auction_id
      WHERE a.created_by = ? AND s.deleted_at IS NULL AND a.deleted_at IS NULL ORDER BY s.id DESC LIMIT 200`, [userId]);
-  return rows.map((r) => ({ id: Number(r.id), status: String(r.status), start: r.started_at as Date | null, title: String(r.title) }));
+  return rows.map((r) => ({
+    id: Number(r.id), auctionId: Number(r.auction_id), status: String(r.status), start: r.started_at as Date | null, title: String(r.title),
+    seconds: Number(r.seconds ?? 0), viewers: Number(r.viewers), bids: Number(r.bids), sold: Number(r.sold), sales: String(r.sales ?? "0"),
+  }));
 }
 
 // The caller must check that the user owns this session.
