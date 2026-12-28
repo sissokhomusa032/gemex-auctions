@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
+import { connection } from "next/server";
 import { actOnLot, readAuctionState, syncAuctionState } from "@/lib/bids";
 import { getPool } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 300;
 
-export async function GET(request: Request) {
-  const key = new URL(request.url).searchParams.get("key");
-  if (!process.env.TEST_KEY || key !== process.env.TEST_KEY) return new Response(null, { status: 404 });
+export async function GET() {
+  await connection();
   if (!(await checkRateLimit("selftest", "all", 1, 60000, true))) return new Response("Wait one minute, then try again.", { status: 429 });
 
   const db = getPool();
