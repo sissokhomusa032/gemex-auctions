@@ -17,13 +17,23 @@ type Props = {
 type Problem = "permission" | "config" | "closed" | "failed";
 type Devices = { video: MediaDeviceInfo[]; audio: MediaDeviceInfo[] };
 
+function DeviceSelect({ label, devices, onPick }: { label: string; devices: MediaDeviceInfo[]; onPick: (deviceId: string) => void }) {
+  if (!devices.length) return null;
+  return (
+    <select aria-label={label} onChange={(event) => onPick(event.target.value)}
+      className="min-h-10 max-w-48 rounded-lg bg-inverse px-2 text-sm text-on-inverse">
+      {devices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
+    </select>
+  );
+}
+
 export function AuctioneerRoom({ sessionId, auctionId, lang, initial, auction, lots, t, r, labels }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const tracks = useRef<LocalTrack[]>([]);
   const room = useRef<Room | null>(null);
   const { stage: latest, offline, refresh } = useStage(auctionId, lang);
   const stage = latest?.sessionId === sessionId ? latest : null;
-  const duration = useElapsed(stage?.room.startedAt);
+  const duration = useElapsed(stage?.room.startedAt, stage?.room.pausedSeconds, stage?.room.pausedAt);
 
   const [status, setStatus] = useState<LiveStatus>(initial);
   const [preview, setPreview] = useState(false);
@@ -180,12 +190,8 @@ export function AuctioneerRoom({ sessionId, auctionId, lang, initial, auction, l
               <button type="button" aria-pressed={!muted.video} disabled={!preview} className={media} onClick={() => toggle("video")}><Glyph name="camera" />{preview && !muted.video ? r.camOn : r.camOff}</button>
               <button type="button" aria-pressed={!muted.audio} disabled={!preview} className={media} onClick={() => toggle("audio")}><Glyph name="mic" />{preview && !muted.audio ? r.micOn : r.micOff}</button>
               <button type="button" aria-pressed={sharing} disabled={connection !== "connected"} className={media} onClick={share}><Glyph name="screen" />{sharing ? r.stopShare : r.share}</button>
-              {preview && (["video", "audio"] as const).map((kind) => devices[kind].length > 0 && (
-                <select key={kind} aria-label={kind === "video" ? r.camera : r.microphone} onChange={(event) => choose(kind, event.target.value)}
-                  className="min-h-10 max-w-48 rounded-lg bg-inverse px-2 text-sm text-on-inverse">
-                  {devices[kind].map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
-                </select>
-              ))}
+              {preview && <DeviceSelect label={r.camera} devices={devices.video} onPick={(id) => choose("video", id)} />}
+              {preview && <DeviceSelect label={r.microphone} devices={devices.audio} onPick={(id) => choose("audio", id)} />}
             </div>
           </section>
 

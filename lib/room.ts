@@ -49,9 +49,16 @@ export async function joinParticipant(sessionId: number, userId: number) {
      ON DUPLICATE KEY UPDATE live_participants.left_at = NULL,
        live_participants.joined_at = COALESCE(live_participants.joined_at, UTC_TIMESTAMP()), live_participants.deleted_at = NULL`,
     [sessionId, sessionId, userId]);
+  // live_participants keeps one row per person, so every visit is recorded here.
+  await run("INSERT INTO live_events (session_id, user_id, action, created_by) VALUES (?, ?, 'viewer_joined', ?)", [sessionId, userId, userId]);
 }
 
 export async function leaveParticipant(sessionId: number, userId: number) {
+  // Recorded only if this person was still marked as present.
+  await run(
+    `INSERT INTO live_events (session_id, user_id, action, created_by)
+     SELECT session_id, user_id, 'viewer_left', user_id FROM live_participants WHERE session_id = ? AND user_id = ? AND left_at IS NULL`,
+    [sessionId, userId]);
   await run("UPDATE live_participants SET left_at = UTC_TIMESTAMP(), updated_by = ? WHERE session_id = ? AND user_id = ?",
     [userId, sessionId, userId]);
 }
@@ -71,8 +78,25 @@ export async function roomState(sessionId: number, a: Access, lang: string) {
   const manual = await rows(
     "SELECT id, lot_number, starting_price FROM live_manual_lots WHERE session_id = ? AND deleted_at IS NULL ORDER BY id", [sessionId]);
 
+  // Each pause lasts until the next start or resume. An unfinished one is where the clock stopped.
+  const marks = await rows(
+    `SELECT action, created_at FROM live_events
+     WHERE session_id = ? AND action IN ('session_paused','session_resumed','session_started') AND deleted_at IS NULL
+     ORDER BY created_at, id`, [sessionId]);
+  let pausedSeconds = 0;
+  let pausedAt: Date | null = null;
+  for (const m of marks) {
+    if (m.action === "session_paused") pausedAt ??= m.created_at as Date;
+    else if (pausedAt) {
+      pausedSeconds += Math.max(0, Math.round(((m.created_at as Date).getTime() - pausedAt.getTime()) / 1000));
+      pausedAt = null;
+    }
+  }
+
   return {
     startedAt: a.startedAt,
+    pausedSeconds,
+    pausedAt: iso(pausedAt),
     watching: participants.filter((p) => !p.left_at && !p.blocked_at).length,
     participants: a.canModerate ? participants.map((p) => ({
       userId: Number(p.user_id), name: String(p.name), online: !p.left_at, blocked: Boolean(p.blocked_at),

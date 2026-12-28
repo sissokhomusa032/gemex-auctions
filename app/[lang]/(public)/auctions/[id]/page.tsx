@@ -6,6 +6,7 @@ import { Countdown } from "@/components/auctions/countdown";
 import { Gallery } from "@/components/auctions/gallery";
 import { ViewerRoom } from "@/components/live/viewer-room";
 import { getDictionary } from "@/lib/i18n";
+import { isAuctioneer } from "@/lib/auctions";
 import { liveSession } from "@/lib/live";
 import { listLots } from "@/lib/lots";
 import { listAuctionMedia } from "@/lib/media";
@@ -21,6 +22,8 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
   const auction = await getPublic(Number(id), user?.id);
   if (!auction) notFound();
   const broadcast = await liveSession(auction.id);
+  // The auctioneer previewing this page must not be counted as a viewer.
+  const autoJoin = user ? !(await isAuctioneer(user.id)) : false;
 
   const d = getDictionary(lang);
   const t = d.public;
@@ -41,11 +44,11 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
       {broadcast && !user && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger p-4">
           <p className="font-semibold text-danger">{d.room.broadcastingNow}</p>
-          <Link href={`/${lang}/login`} className="btn">{d.room.signInToWatch}</Link>
+          <Link href={`/${lang}/login?next=${encodeURIComponent(`/${lang}/auctions/${auction.id}`)}`} className="btn">{d.room.signInToWatch}</Link>
         </div>
       )}
       {user && (
-        <ViewerRoom auctionId={auction.id} lang={lang} t={d.studio} r={d.room}
+        <ViewerRoom auctionId={auction.id} lang={lang} autoJoin={autoJoin} t={d.studio} r={d.room}
           auction={{ title: auction.title, location: auction.location, description: auction.description, date: date.format(auction.startsAt), category, bannerId: auction.bannerId, published: auction.published }} />
       )}
       <p className="mt-5 whitespace-pre-line break-words">{auction.description}</p>

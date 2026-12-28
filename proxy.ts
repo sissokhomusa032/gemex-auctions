@@ -10,6 +10,11 @@ export function proxy(request: NextRequest) {
   if (isLocale(first)) {
     const response = NextResponse.next();
     response.cookies.set(COOKIE, first, { path: "/", maxAge: 31536000, sameSite: "lax" });
+    // Remember where a guest wanted to go, so it survives register, verify and password reset.
+    const next = request.nextUrl.searchParams.get("next") ?? "";
+    if (pathname === `/${first}/login` && /^\/(en|sw|zh)\/auctions\/[a-z0-9\-]+$/i.test(next)) {
+      response.cookies.set("return_to", next, { path: "/", maxAge: 3600, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
+    }
     return response;
   }
 

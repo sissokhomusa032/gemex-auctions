@@ -83,19 +83,26 @@ export async function changeSession(id: number, action: LiveAction, user: { id: 
       `UPDATE live_sessions SET status = 'live', room_sid = ?, started_by = COALESCE(started_by, ?),
        started_at = COALESCE(started_at, UTC_TIMESTAMP()), updated_by = ? WHERE id = ? AND status IN ('ready','paused','live')`,
       [room.sid, user.id, user.id, id]);
-    await log(id, user.id, "session_started");
+    await log(id, user.id, session.status === "paused" ? "session_resumed" : session.status === "live" ? "broadcaster_reconnected" : "session_started");
     const token = new AccessToken(config.apiKey, config.apiSecret, { identity: `user-${user.id}`, name: user.name, ttl: "2h" });
     token.addGrant({ roomJoin: true, room: session.room, canPublish: true, canSubscribe: true, canPublishData: false, roomAdmin: true });
     return { status: "live" as const, url: config.url, token: await token.toJwt() };
   }
   if (action === "pause") {
     await pool.execute("UPDATE live_sessions SET status = 'paused', updated_by = ? WHERE id = ? AND status = 'live'", [user.id, id]);
-    await log(id, user.id, "session_paused");
+    // A second pause click is not a second pause.
+    if (session.status === "live") await log(id, user.id, "session_paused");
     return { status: "paused" as const };
   }
   // A session that never started is cancelled. Ending never picks a winner.
   const status = session.status === "ready" ? ("cancelled" as const) : ("completed" as const);
   await pool.execute("UPDATE live_sessions SET status = ?, ended_at = UTC_TIMESTAMP(), updated_by = ? WHERE id = ?", [status, user.id, id]);
+  // Ending closes any open round, so the history records that closing too.
+  await pool.execute(
+    `INSERT INTO live_events (session_id, lot_id, user_id, action, details, created_by)
+     SELECT session_id, lot_id, ?, 'bidding_close',
+       JSON_OBJECT('source', IF(manual_lot_id IS NULL, 'lot', 'manual'), 'item', COALESCE(manual_lot_id, lot_id), 'round', id), ?
+     FROM live_lot_rounds WHERE session_id = ? AND status = 'open'`, [user.id, user.id, id]);
   await pool.execute(
     "UPDATE live_lot_rounds SET status = 'closed', closed_at = UTC_TIMESTAMP(), updated_by = ? WHERE session_id = ? AND status = 'open'", [user.id, id]);
   await log(id, user.id, "session_ended");

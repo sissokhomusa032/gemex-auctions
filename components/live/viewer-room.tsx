@@ -8,51 +8,83 @@ import { BidHistory, NowSelling } from "@/components/live/now-selling";
 import { button, Glyph, lotLabel, money, pill, plain, useElapsed, useStage, type AuctionInfo } from "@/components/live/shared";
 import type { Dictionary } from "@/lib/i18n";
 
-type Props = { auctionId: number; lang: string; auction: AuctionInfo; t: Dictionary["studio"]; r: Dictionary["room"] };
+type Props = { auctionId: number; lang: string; auction: AuctionInfo; autoJoin: boolean; t: Dictionary["studio"]; r: Dictionary["room"] };
 
-function beep() {
-  const context = new AudioContext();
-  const tone = context.createOscillator();
-  const volume = context.createGain();
-  volume.gain.value = 0.08;
-  tone.frequency.value = 880;
-  tone.connect(volume).connect(context.destination);
-  tone.start();
-  tone.stop(context.currentTime + 0.15);
-  tone.onended = () => void context.close();
-}
+const words = {
+  en: { mute: "Mute", unmute: "Unmute", exit: "Exit full screen" },
+  sw: { mute: "Zima sauti", unmute: "Washa sauti", exit: "Ondoka kwenye skrini nzima" },
+  zh: { mute: "静音", unmute: "取消静音", exit: "退出全屏" },
+};
 
-export function ViewerRoom({ auctionId, lang, auction, t, r }: Props) {
+export function ViewerRoom({ auctionId, lang, auction, autoJoin, t, r }: Props) {
   const stageBox = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const room = useRef<Room | null>(null);
   const videos = useRef(new Set<RemoteTrack>());
+  // The viewer's own choice. LiveKit unmutes an element whenever it attaches a track to it.
+  const wantsMute = useRef(false);
   const { stage, blocked, offline, refresh } = useStage(auctionId, lang);
-  const duration = useElapsed(stage?.room.startedAt);
+  const duration = useElapsed(stage?.room.startedAt, stage?.room.pausedSeconds, stage?.room.pausedAt);
+  const joinedOnce = useRef(false);
 
   const [state, setState] = useState<"idle" | "connecting" | "watching">("idle");
   const [problem, setProblem] = useState<"closed" | "failed" | null>(null);
   const [silent, setSilent] = useState(false);
   const [halted, setHalted] = useState(false);
-  const [volume, setVolume] = useState(80);
+  const [muted, setMuted] = useState(false);
+  const [full, setFull] = useState(false);
+  const [shown, setShown] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [count, setCount] = useState(0);
   const [seen, setSeen] = useState(false);
-  const [sound, setSound] = useState(false);
-  const heard = useRef<number | null>(null);
+  const w = words[lang as keyof typeof words] ?? words.en;
 
   const status = stage?.status;
   if (!seen && (status === "live" || status === "paused")) setSeen(true);
-  const highest = stage?.bidding?.bids[0]?.amount ?? 0;
+  const top = stage?.bidding?.bids[0];
+  const bidding = stage?.bidding?.state;
 
   useEffect(() => () => void room.current?.disconnect(), []);
   useEffect(() => {
     if (blocked) void room.current?.disconnect();
   }, [blocked]);
   useEffect(() => {
-    if (sound && heard.current !== null && highest > heard.current) beep();
-    heard.current = highest;
-  }, [highest, sound]);
+    const change = () => setFull(!!document.fullscreenElement && document.fullscreenElement === stageBox.current);
+    document.addEventListener("fullscreenchange", change);
+    return () => {
+      document.removeEventListener("fullscreenchange", change);
+      clearTimeout(hideTimer.current);
+    };
+  }, []);
+
+  // A signed-in viewer goes straight into a live broadcast, once. After leaving, they choose when to return.
+  useEffect(() => {
+    if (!autoJoin || status !== "live" || joinedOnce.current) return;
+    const timer = setTimeout(() => {
+      if (joinedOnce.current) return;
+      joinedOnce.current = true;
+      void join();
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoJoin, status]);
+
+  // Controls appear on mouse movement or a tap, then hide again.
+  function reveal(delay = 3000) {
+    setShown(true);
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setShown(false), delay);
+  }
+
+  // If the browser blocked sound, the first press turns it on.
+  function toggleMute() {
+    if (silent) void room.current?.startAudio().catch(() => {});
+    const next = silent ? false : !muted;
+    wantsMute.current = next;
+    if (audio.current) audio.current.muted = next;
+    setMuted(next);
+  }
 
   // A shared screen takes the place of the camera until it stops.
   function paint() {
@@ -62,6 +94,8 @@ export function ViewerRoom({ auctionId, lang, auction, t, r }: Props) {
   }
 
   async function join() {
+    // A manual join also counts, so leaving is never undone by the automatic join.
+    joinedOnce.current = true;
     setProblem(null);
     setHalted(false);
     setState("connecting");
@@ -72,7 +106,10 @@ export function ViewerRoom({ auctionId, lang, auction, t, r }: Props) {
     next
       .on(RoomEvent.TrackSubscribed, (track: RemoteTrack) => {
         if (track.kind === Track.Kind.Video) { videos.current.add(track); paint(); }
-        else if (audio.current) track.attach(audio.current);
+        else if (audio.current) {
+          track.attach(audio.current);
+          audio.current.muted = wantsMute.current;
+        }
       })
       .on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => { track.detach(); videos.current.delete(track); paint(); })
       .on(RoomEvent.ParticipantConnected, people)
@@ -110,8 +147,9 @@ export function ViewerRoom({ auctionId, lang, auction, t, r }: Props) {
   }
 
   function fullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     // iPhones can only make the video element itself full screen.
-    if (stageBox.current?.requestFullscreen) void stageBox.current.requestFullscreen();
+    else if (stageBox.current?.requestFullscreen) void stageBox.current.requestFullscreen().catch(() => {});
     else (video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.();
   }
 
@@ -149,11 +187,19 @@ export function ViewerRoom({ auctionId, lang, auction, t, r }: Props) {
 
       <div className="mt-4 flex flex-col gap-4 @4xl:grid @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @4xl:items-start">
         <div className="contents @4xl:flex @4xl:flex-col @4xl:gap-4">
-          <section ref={stageBox} aria-label={r.broadcast} className="order-1 flex flex-col justify-center overflow-hidden rounded-lg bg-stage text-on-inverse">
-            <div className="relative aspect-video w-full">
+          <section ref={stageBox} aria-label={r.broadcast} className={`order-1 overflow-hidden bg-stage text-on-inverse ${full ? "h-full w-full" : "rounded-lg"}`}
+            onPointerMove={(event) => event.pointerType === "mouse" && reveal()} onPointerDown={() => reveal()}
+            onPointerLeave={(event) => event.pointerType === "mouse" && reveal(800)}>
+            <div className={`relative w-full ${full ? "h-full" : "aspect-video"}`}>
               <video ref={video} autoPlay playsInline muted className={`h-full w-full object-contain ${state === "watching" ? "" : "invisible"}`} />
-              <audio ref={audio} autoPlay />
-              {lot && <p className="absolute left-3 top-3 rounded-lg bg-stage px-3 py-1 text-sm font-bold">{lotLabel(lot.number)}</p>}
+              <audio ref={audio} autoPlay muted={muted} />
+              {lot && (
+                <p className="absolute left-3 top-3 max-w-[70%] rounded-lg bg-stage px-3 py-1 text-sm font-bold tabular-nums">
+                  {lotLabel(lot.number)}
+                  {full && top && ` · ${money(lang, top.amount)}`}
+                  {full && (bidding === "open" ? ` · ${t.open}` : bidding === "closed" ? ` · ${t.awaiting}` : bidding === "sold" ? ` · ${t.sold}` : bidding === "unsold" ? ` · ${t.unsold}` : "")}
+                </p>
+              )}
               {(state !== "watching" || halted) && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/75 p-4 text-center">
                   {halted && state === "watching" ? (
@@ -169,22 +215,24 @@ export function ViewerRoom({ auctionId, lang, auction, t, r }: Props) {
                   {problem && <p role="alert">{t[problem]}</p>}
                 </div>
               )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <button type="button" aria-label={halted ? r.play : r.pausePlayback} disabled={state !== "watching"} className={control} onClick={togglePlayback}>
-                  <Glyph name={halted ? "play" : "pause"} className="size-5" />
-                </button>
-                <Glyph name="volume" className="size-5" />
-                <input type="range" min={0} max={100} value={volume} aria-label={r.volume} className="w-24 accent-primary" onChange={(event) => {
-                  const value = Number(event.target.value);
-                  setVolume(value);
-                  if (audio.current) audio.current.volume = value / 100;
-                }} />
-                {silent && state === "watching" && <button type="button" className={`${button} bg-inverse`} onClick={() => void room.current?.startAudio()}>{r.sound}</button>}
-                <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={sound} onChange={() => setSound(!sound)} />{r.bidSound}</label>
-              </div>
-              <button type="button" aria-label={r.fullscreen} className={control} onClick={fullscreen}><Glyph name="full" className="size-5" /></button>
+              {silent && state === "watching" && !halted && (
+                <button type="button" className={`${button} absolute right-3 top-3 bg-inverse`} onClick={toggleMute}>{r.sound}</button>
+              )}
+              {(state === "watching" || full) && (
+                <div className={`absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-stage/75 px-3 py-1 transition-opacity has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 ${shown || halted ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+                  <div className="flex items-center gap-2">
+                    <button type="button" aria-label={halted ? r.play : r.pausePlayback} disabled={state !== "watching"} className={control} onClick={togglePlayback}>
+                      <Glyph name={halted ? "play" : "pause"} className="size-5" />
+                    </button>
+                    <button type="button" aria-label={muted || silent ? w.unmute : w.mute} disabled={state !== "watching"} className={control} onClick={toggleMute}>
+                      <Glyph name={muted || silent ? "muted" : "volume"} className="size-5" />
+                    </button>
+                  </div>
+                  <button type="button" aria-label={full ? w.exit : r.fullscreen} className={control} onClick={fullscreen}>
+                    <Glyph name={full ? "shrink" : "full"} className="size-5" />
+                  </button>
+                </div>
+              )}
             </div>
           </section>
 

@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auctioneer Live Control Room (Tablet) — GemEx Auctions</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#FFFFFF',
+        'on-background': '#1F3A4D',
+        'surface': '#F2F7FA',
+        'on-surface': '#1F3A4D',
+        'surface-elevated': '#FFFFFF',
+        'on-surface-elevated': '#1F3A4D',
+        'surface-tint': '#E6F2FF',
+        'on-surface-tint': '#1F3A4D',
+        'border': '#DBE7EE',
+        'border-strong': '#AECAE2',
+        'primary-text': '#1F3A4D',
+        'muted-text': '#4F6272',
+        'primary-blue': '#61A1CC',
+        'on-primary-blue': '#001E30',
+        'strong-blue': '#2F6F99',
+        'on-strong-blue': '#FFFFFF',
+        'dark-blue': '#24506E',
+        'on-dark-blue': '#FFFFFF',
+        'stage-dark': '#001E30',
+        'on-stage-dark': '#FFFFFF',
+        'success': '#1F6F4A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E2F4EA',
+        'on-success-container': '#002111',
+        'danger': '#B3261E',
+        'on-danger': '#FFFFFF',
+        'danger-container': '#FFDAD5',
+        'on-danger-container': '#410001',
+        'warning': '#8A5300',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3DC',
+        'on-warning-container': '#2D1800',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Marcellus"', 'sans-serif'],
+        'headline': ['"Marcellus"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '400' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.35px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-primary-text font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <main class="max-w-3xl mx-auto min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Studio Top Bar -->
+    <header class="px-gutter-lg py-gutter-md border-b border-border flex items-center justify-between gap-gutter-md">
+      <div class="min-w-0">
+        <div class="flex items-center gap-gutter-xs">
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-danger text-on-danger font-label text-label-sm uppercase">LIVE</span>
+          <span class="font-body text-body-sm text-muted-text tabular-nums">148 Viewers · 00:22:18 [NEW] · Strong 1080p</span>
+        </div>
+        <h1 class="font-headline text-headline-md text-primary-text mt-gutter-xs truncate">Dar es Salaam Multi-Category Premier Live Auction</h1>
+      </div>
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <button type="button" class="px-gutter-md py-gutter-xs rounded bg-surface border border-border font-label text-label-sm">Pause</button>
+        <button type="button" class="px-gutter-md py-gutter-xs rounded bg-danger text-on-danger font-label text-label-sm">End Broadcast</button>
+      </div>
+    </header>
+
+    <!-- 2-Column Split: Video Stage + Bidding Desk -->
+    <div class="grid grid-cols-2 border-b border-border">
+      <section aria-label="Broadcast stage" class="bg-dark-blue border-r border-border flex flex-col justify-between">
+        <div class="relative aspect-video">
+          <img src="images/image_1.png" alt="Auctioneer camera preview" class="w-full h-full object-cover">
+          <span class="absolute bottom-gutter-sm left-gutter-sm px-gutter-sm py-gutter-xs rounded bg-stage-dark text-on-stage-dark font-label text-label-sm">LOT 001 Presenting</span>
+        </div>
+        <div class="px-gutter-md py-gutter-sm bg-stage-dark text-on-stage-dark flex items-center justify-between text-label-sm font-label">
+          <div class="flex items-center gap-gutter-sm">
+            <span>Cam On</span><span>Mic On</span><span>Share [NEW]</span>
+          </div>
+          <span>Mixer [NEW]</span>
+        </div>
+      </section>
+
+      <section aria-label="Bidding desk" class="p-gutter-lg bg-surface flex flex-col justify-between gap-gutter-sm">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-muted-text">LOT 001 · Highest Bid</span>
+            <span class="font-label text-label-sm text-success">Bidding Open</span>
+          </div>
+          <p class="font-headline text-headline-lg text-primary-text tabular-nums mt-gutter-xs">TZS 5,250,000</p>
+          <p class="font-body text-body-sm text-muted-text">Leader: Amina Mwangi · Next: TZS 5,500,000</p>
+        </div>
+        <div class="grid grid-cols-2 gap-gutter-xs">
+          <button type="button" class="py-gutter-xs rounded bg-strong-blue text-on-strong-blue font-label text-label-sm">Confirm Winner</button>
+          <button type="button" class="py-gutter-xs rounded bg-background border border-border font-label text-label-sm">Close Bidding</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Unified Tabbed Lower Workspace -->
+    <section class="p-gutter-lg flex-1 flex flex-col gap-gutter-md">
+      <div role="tablist" class="flex items-center gap-gutter-lg border-b border-border pb-gutter-xs">
+        <button role="tab" aria-selected="true" onclick="tabCtrl(&#39;lots&#39;, this)" class="font-label text-label-md text-strong-blue border-b-2 border-strong-blue pb-gutter-xs">Lots &amp; Present</button>
+        <button role="tab" aria-selected="false" onclick="tabCtrl(&#39;audience&#39;, this)" class="font-label text-label-md text-muted-text border-b-2 border-transparent pb-gutter-xs">Comments &amp; Audience</button>
+        <button role="tab" aria-selected="false" onclick="tabCtrl(&#39;prod&#39;, this)" class="font-label text-label-md text-muted-text border-b-2 border-transparent pb-gutter-xs">Production &amp; Simulcast [NEW]</button>
+      </div>
+
+      <div id="tab-ctrl-lots" class="divide-y divide-border">
+        <div class="py-gutter-sm flex items-center justify-between gap-gutter-md">
+          <div>
+            <span class="font-label text-label-sm text-dark-blue">LOT 001 · Currently Presenting [NEW]</span>
+            <p class="font-title text-title-md text-primary-text">Natural Cushion-Cut Tanzanite (4.82 ct)</p>
+          </div>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded bg-dark-blue text-on-dark-blue font-label text-label-sm shrink-0">Present This Lot</button>
+        </div>
+        <div class="py-gutter-sm flex justify-between text-body-md"><span>LOT 002 · 2022 Land Cruiser Prado (Vehicles)</span><span class="text-muted-text">Upcoming</span></div>
+        <div class="py-gutter-sm flex justify-between text-body-md"><span>LOT 003 · MacBook Pro 16&#34; M3 Max</span><span class="text-muted-text">Upcoming</span></div>
+      </div>
+
+      <div id="tab-ctrl-audience" hidden class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-dark-blue">Pinned [NEW]: All bids are binding in TZS.</span>
+          <span class="font-label text-label-sm text-strong-blue">Comments: Enabled [NEW]</span>
+        </div>
+        <div class="flex items-start gap-gutter-sm">
+          <span class="w-8 h-8 rounded-full bg-strong-blue text-on-strong-blue font-label text-label-sm inline-flex items-center justify-center shrink-0">LC</span>
+          <div>
+            <p class="font-body text-body-md"><strong>Lin Chen</strong> Could you rotate the stone slightly?</p>
+            <span class="text-body-sm text-muted-text">18:20 EAT · 3 likes · Remove · Block Chat</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-ctrl-prod" hidden class="flex items-center justify-between text-body-sm text-muted-text">
+        <span>Recording [NEW]: Standby · 1080p 30fps</span>
+        <span>YouTube Live, Facebook Live, Twitch — Disabled (Coming Soon) [NEW]</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function tabCtrl(id, btn) {
+      ['lots', 'audience', 'prod'].forEach(p => document.getElementById('tab-ctrl-' + p).hidden = (p !== id));
+      btn.parentElement.querySelectorAll('button').forEach(b => b.className = 'font-label text-label-md text-muted-text border-b-2 border-transparent pb-gutter-xs');
+      btn.className = 'font-label text-label-md text-strong-blue border-b-2 border-strong-blue pb-gutter-xs';
+    }
+  </script>
+
+
+</body></html>

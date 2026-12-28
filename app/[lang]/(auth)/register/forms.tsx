@@ -134,17 +134,10 @@ export function VerifyForm({ t, lang }: Props) {
   }, [until]);
 
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-  if (state.notice === "verified") {
-    return (
-      <div className="space-y-4">
-        <Message t={t} state={state} />
-        <Link href={`/${lang}/login`} className="btn w-full">{t.goLogin}</Link>
-      </div>
-    );
-  }
   return (
     <div className="space-y-4">
       <form action={action} className="space-y-4">
+        <input type="hidden" name="lang" value={lang} />
         <label className="block font-semibold">
           {t.code}
           <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required className="field mt-1 text-center text-2xl tracking-[.5em]" />

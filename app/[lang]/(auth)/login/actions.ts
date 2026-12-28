@@ -24,6 +24,9 @@ export async function signIn(_: LoginState, form: FormData): Promise<LoginState>
   // Only same-site paths are accepted, so the link cannot send people to another website.
   const next = text("next");
   let target = /^\/(en|sw|zh)(\/[a-z0-9\-/]*)?$/i.test(next) ? next : `/${lang}/account`;
+  // The auction saved before registering or resetting the password, if the link no longer carries it.
+  const saved = (await cookies()).get("return_to")?.value ?? "";
+  if (!next && /^\/(en|sw|zh)\/auctions\/[a-z0-9\-]+$/i.test(saved)) target = saved;
 
   try {
     const h = await headers();
@@ -36,6 +39,7 @@ export async function signIn(_: LoginState, form: FormData): Promise<LoginState>
     if (!("userId" in result)) return { error: result.status, email };
     if (result.status === "ok") {
       await createSession(result.userId);
+      (await cookies()).delete("return_to");
       // Auctioneers always land in the dashboard.
       if ((await isAuctioneer(result.userId)) && !/^\/(en|sw|zh)\/auctioneer(\/|$)/i.test(target)) target = `/${lang}/auctioneer`;
     } else {

@@ -6,7 +6,7 @@ import { getDictionary } from "./i18n";
 
 export type PublicAuction = {
   id: number; title: string; description: string; location: string; startsAt: Date; endsAt: Date;
-  bannerId: number | null; lots: number; published: boolean;
+  bannerId: number | null; lots: number; published: boolean; live: boolean;
 };
 
 // An auction stays live until midnight East Africa Time (UTC+3) on its start date.
@@ -18,19 +18,22 @@ export const endOfDay = (start: Date) => {
 
 const select = `SELECT a.id, a.title, a.description, a.location, a.starts_at, a.published_at,
   (SELECT MAX(m.id) FROM media m WHERE m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL) AS banner_id,
-  (SELECT COUNT(*) FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL) AS lots
+  (SELECT COUNT(*) FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL) AS lots,
+  EXISTS (SELECT 1 FROM live_sessions s WHERE s.auction_id = a.id AND s.status = 'live' AND s.deleted_at IS NULL) AS live
   FROM auctions a WHERE a.deleted_at IS NULL`;
 
 const toAuction = (r: RowDataPacket): PublicAuction => ({
   id: Number(r.id), title: r.title, description: r.description, location: r.location,
   startsAt: r.starts_at, endsAt: endOfDay(r.starts_at),
-  bannerId: r.banner_id ? Number(r.banner_id) : null, lots: Number(r.lots), published: r.published_at !== null,
+  bannerId: r.banner_id ? Number(r.banner_id) : null, lots: Number(r.lots), published: r.published_at !== null, live: Number(r.live) === 1,
 });
 
 export async function listPublic() {
   const [rows] = await getPool().execute<RowDataPacket[]>(
     `${select} AND a.published_at IS NOT NULL
-     AND DATE(a.starts_at + INTERVAL 3 HOUR) >= DATE(UTC_TIMESTAMP() + INTERVAL 3 HOUR) ORDER BY a.starts_at`);
+     AND (DATE(a.starts_at + INTERVAL 3 HOUR) >= DATE(UTC_TIMESTAMP() + INTERVAL 3 HOUR)
+       OR EXISTS (SELECT 1 FROM live_sessions s WHERE s.auction_id = a.id AND s.status = 'live' AND s.deleted_at IS NULL))
+     ORDER BY live DESC, a.starts_at`);
   return rows.map(toAuction);
 }
 

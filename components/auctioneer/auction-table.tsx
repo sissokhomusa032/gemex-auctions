@@ -75,10 +75,13 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
   const [adding, setAdding] = useState(false);
   const linked = useSearchParams().get("new") === "1";
   // Open the popup, then clean the address so it does not stay open on the next page.
+  const [seenLink, setSeenLink] = useState(false);
+  if (linked !== seenLink) {
+    setSeenLink(linked);
+    if (linked) setAdding(true);
+  }
   useEffect(() => {
-    if (!linked) return;
-    setAdding(true);
-    router.replace(`/${lang}/auctioneer/auctions`);
+    if (linked) router.replace(`/${lang}/auctioneer/auctions`);
   }, [linked, lang, router]);
   const closeNew = () => setAdding(false);
 

@@ -20,7 +20,7 @@ export async function AuctionList({ lang }: { lang: string }) {
       {auctions.length === 0 && <p className="mt-4 rounded-xl bg-surface p-8 text-center text-muted">{t.empty}</p>}
       <ul className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {auctions.map((a) => (
-          <li key={a.id} className="overflow-hidden rounded-xl border border-border bg-background transition hover:border-primary-strong hover:shadow-lg">
+          <li key={a.id} className={`overflow-hidden rounded-xl border bg-background transition hover:shadow-lg ${a.live ? "border-2 border-danger sm:col-span-2 lg:col-span-3" : "border-border hover:border-primary-strong"}`}>
             <Link href={`/${lang}/auctions/${a.id}`} className="flex h-full flex-col">
               <div className="hero aspect-[16/9]">
                 {a.bannerId && (
@@ -28,6 +28,7 @@ export async function AuctionList({ lang }: { lang: string }) {
                   <img src={`/api/media/${a.bannerId}`} alt="" className="h-full w-full object-cover" />
                 )}
               </div>
+              {a.live && <p className="bg-danger px-4 py-2 font-bold text-on-primary">● {d.room.broadcastingNow}</p>}
               <div className="flex gap-4 p-4">
                 <div aria-hidden="true" className="h-fit w-14 shrink-0 rounded-lg bg-surface py-2 text-center text-primary-strong">
                   <p className="text-2xl font-bold leading-none">{day.format(a.startsAt)}</p>

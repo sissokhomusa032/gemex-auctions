@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
 import { useEffect, useRef, useState } from "react";
 import { joinLive } from "@/app/[lang]/(public)/auctions/[id]/actions";
@@ -19,6 +20,7 @@ export function WatchLive({ auctionId, lang, signedIn }: { auctionId: number; la
   const [state, setState] = useState<"idle" | "connecting" | "watching">("idle");
   const [problem, setProblem] = useState<"closed" | "failed" | null>(null);
   const [silent, setSilent] = useState(false);
+  const here = usePathname();
 
   useEffect(() => () => void room.current?.disconnect(), []);
 
@@ -56,7 +58,7 @@ export function WatchLive({ auctionId, lang, signedIn }: { auctionId: number; la
       <audio ref={audio} autoPlay />
       {problem && <p role="alert" className="text-danger">{t[problem]}</p>}
       <div className="flex flex-wrap gap-2">
-        {!signedIn && <Link href={`/${lang}/login`} className="btn">{t.login}</Link>}
+        {!signedIn && <Link href={`/${lang}/login?next=${encodeURIComponent(here)}`} className="btn">{t.login}</Link>}
         {signedIn && state !== "watching" && <button type="button" className="btn" disabled={state === "connecting"} onClick={join}>{state === "connecting" ? t.wait : t.join}</button>}
         {state === "watching" && silent && <button type="button" className="btn" onClick={() => void room.current?.startAudio()}>{t.sound}</button>}
         {state === "watching" && <button type="button" className="rounded-lg border border-border px-4 py-3 font-semibold" onClick={() => void room.current?.disconnect()}>{t.leave}</button>}

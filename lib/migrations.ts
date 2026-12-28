@@ -282,6 +282,33 @@ const migrations: Migration[] = [
       }
     },
   },
+  {
+    // One row per LiveKit connection, so every visit keeps its own join and leave time.
+    id: "0032_create_live_visits",
+    up: table("live_visits", `organization_id BIGINT UNSIGNED NULL, session_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NOT NULL,
+      participant_sid VARCHAR(64) NOT NULL UNIQUE, role VARCHAR(12) NOT NULL, joined_at DATETIME NOT NULL, left_at DATETIME NULL,
+      INDEX (session_id, user_id)`),
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS live_visits");
+    },
+  },
+  {
+    // The first live tables were created without organization_id.
+    id: "0033_add_live_organization_id",
+    up: async (db) => {
+      for (const [, name] of liveTables) {
+        if (!(await hasColumn(db, name, "organization_id"))) await db.query(`ALTER TABLE ${name} ADD organization_id BIGINT UNSIGNED NULL`);
+      }
+      if (!(await hasColumn(db, "live_manual_lots", "organization_id"))) {
+        await db.query("ALTER TABLE live_manual_lots ADD organization_id BIGINT UNSIGNED NULL");
+      }
+    },
+    down: async (db) => {
+      for (const name of [...liveTables.map(([, table]) => table), "live_manual_lots"]) {
+        if (await hasColumn(db, name, "organization_id")) await db.query(`ALTER TABLE ${name} DROP COLUMN organization_id`);
+      }
+    },
+  },
 ];
 
 async function executedIds(db: PoolConnection): Promise<Set<string>> {

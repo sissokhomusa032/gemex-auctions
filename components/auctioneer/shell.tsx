@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { logout } from "@/app/[lang]/(auth)/login/actions";
 import { LanguageSwitcher } from "@/components/layout/language-switcher";
@@ -12,6 +12,7 @@ type Props = { lang: string; name: string; alerts: number; t: Dictionary["dashbo
 
 export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, children }: Props) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const base = `/${lang}/auctioneer`;
@@ -24,7 +25,7 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
     ] },
     { title: t.groupInsights, items: [
       { label: t.attendees, icon: "attendees", href: `${base}/soon/attendees` },
-      { label: t.analytics, icon: "analytics", href: `${base}/soon/analytics` },
+      { label: t.analytics, icon: "analytics", href: `${base}/report` },
     ] },
     { title: t.groupAccount, items: [
       { label: t.notifications, icon: "notifications", href: `${base}/soon/notifications` },
@@ -33,8 +34,10 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
   ];
   const items = groups.flatMap((g) => g.items);
   // Any page without its own menu item (such as editing an auction) belongs to My Auctions.
-  const listed = items.some((i) => i.href === pathname);
-  const isActive = (href: string) => pathname === href || (!listed && href === `${base}/auctions`);
+  // A single report belongs to the analytics item.
+  const page = pathname.startsWith(`${base}/report/`) ? `${base}/report` : pathname;
+  const listed = items.some((i) => i.href === page);
+  const isActive = (href: string) => page === href || (!listed && href === `${base}/auctions`);
   const current = items.find((i) => isActive(i.href))?.label ?? t.home;
   const account = `${base}/account`;
   const row = "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold";
@@ -84,7 +87,7 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
             <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border bg-background p-2 shadow-xl">
               <Link href={account} className="block truncate rounded-lg px-3 py-2 hover:bg-surface">{name}</Link>
               <button type="button" className="w-full rounded-lg px-3 py-2 text-left hover:bg-surface"
-                onClick={() => logout().then(() => window.location.assign(`/${lang}`))}>{logoutLabel}</button>
+                onClick={() => logout().then(() => { router.replace(`/${lang}`); router.refresh(); })}>{logoutLabel}</button>
             </div>
           </details>
         </header>

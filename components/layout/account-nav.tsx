@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { logout } from "@/app/[lang]/(auth)/login/actions";
 
@@ -9,6 +9,7 @@ type Props = { lang: string; t: { login: string; register: string; logout: strin
 
 export function AccountNav({ lang, t }: Props) {
   const pathname = usePathname();
+  const router = useRouter();
   const [name, setName] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,7 +30,7 @@ export function AccountNav({ lang, t }: Props) {
   return (
     <>
       <Link href={`/${lang}/account`} className="max-w-40 truncate font-semibold hover:text-primary-strong">{name}</Link>
-      <button type="button" className="btn !py-2" onClick={() => logout().then(() => window.location.assign(`/${lang}`))}>
+      <button type="button" className="btn !py-2" onClick={() => logout().then(() => { setName(null); router.replace(`/${lang}`); router.refresh(); })}>
         {t.logout}
       </button>
     </>

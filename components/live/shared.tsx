@@ -46,15 +46,16 @@ export function useStage(auctionId: number, lang: string) {
   return { stage, blocked, offline, refresh: () => setTurn((n) => n + 1) };
 }
 
-// Time since the broadcast first started, as 00:00:00.
-export function useElapsed(from: string | null | undefined) {
+// Time on air since the first start, as 00:00:00. Pauses are left out, and the clock stands still during one.
+export function useElapsed(from: string | null | undefined, pausedSeconds = 0, pausedAt: string | null = null) {
   const [now, setNow] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
   if (!from || !now) return null;
-  const s = Math.max(0, Math.floor((now - Date.parse(from)) / 1000));
+  const until = pausedAt ? Date.parse(pausedAt) : now;
+  const s = Math.max(0, Math.floor((until - Date.parse(from)) / 1000) - pausedSeconds);
   return [s / 3600, (s / 60) % 60, s % 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
 }
 
@@ -67,6 +68,7 @@ export const lotLabel = (number: string) => `LOT ${number}`;
 const paths = {
   play: "M8 5v14l11-7z", pause: "M7 5h3v14H7zM14 5h3v14h-3z", volume: "M4 9v6h4l5 4V5L8 9H4zM16 8a6 6 0 010 8",
   full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", camera: "M3 7h12v10H3zM15 10l6-3v10l-6-3", mic: "M12 3a3 3 0 00-3 3v5a3 3 0 006 0V6a3 3 0 00-3-3zM6 11a6 6 0 0012 0M12 17v4",
+  muted: "M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6", shrink: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5",
   screen: "M3 5h18v11H3zM8 20h8M12 16v4", stop: "M6 6h12v12H6z", live: "M12 10a2 2 0 100 4 2 2 0 000-4zM7 7a7 7 0 000 10M17 7a7 7 0 010 10",
 };
 

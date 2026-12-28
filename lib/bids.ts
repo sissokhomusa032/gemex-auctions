@@ -62,6 +62,12 @@ export async function actOnLot(sessionId: number, item: ItemRef, userId: number,
     const error = await apply(db, sessionId, item, userId, action, amount);
     if (error) await db.rollback();
     else await db.commit();
+    // Written after the rollback, so a refused bid stays in the history. A logging failure never changes the result.
+    if (error && action === "bid") await db.execute(
+      `INSERT INTO live_events (session_id, lot_id, user_id, action, details, created_by)
+       SELECT id, ?, ?, 'bid_rejected', ?, ? FROM live_sessions WHERE id = ?`,
+      [item.source === "lot" ? item.id : null, userId, JSON.stringify({ source: item.source, item: item.id, amount, reason: error }), userId, sessionId],
+    ).catch(() => {});
     return error;
   } catch (error) {
     await db.rollback();
@@ -99,16 +105,20 @@ async function apply(db: PoolConnection, sessionId: number, item: ItemRef, userI
     if (amount !== next) return "moved";
     await db.execute(`INSERT INTO live_bids (round_id, auction_id, ${column(item)}, user_id, amount, created_by) VALUES (?, ?, ?, ?, ?, ?)`,
       [round.id, s.auction_id, item.id, userId, next, userId]);
+    await db.execute("INSERT INTO live_events (session_id, lot_id, user_id, action, details, created_by) VALUES (?, ?, ?, 'bid_accepted', ?, ?)",
+      [sessionId, lotId, userId, JSON.stringify({ source: item.source, item: item.id, round: Number(round.id), amount: next }), userId]);
     return null;
   }
 
   if (!owner) return "denied";
+  let roundId = Number(round?.id);
   if (action === "open") {
     // A sold lot never reopens.
     if (s.status !== "live" || (round && round.outcome !== "unsold")) return "denied";
-    await db.execute<ResultSetHeader>(
+    const [made] = await db.execute<ResultSetHeader>(
       `INSERT INTO live_lot_rounds (session_id, auction_id, ${column(item)}, status, opened_at, created_by) VALUES (?, ?, ?, 'open', UTC_TIMESTAMP(), ?)`,
       [sessionId, s.auction_id, item.id, userId]);
+    roundId = made.insertId;
   } else if (action === "close") {
     if (round?.status !== "open") return "denied";
     await db.execute("UPDATE live_lot_rounds SET status = 'closed', closed_at = UTC_TIMESTAMP(), updated_by = ? WHERE id = ?", [userId, round.id]);
@@ -124,7 +134,7 @@ async function apply(db: PoolConnection, sessionId: number, item: ItemRef, userI
       "UPDATE live_lot_rounds SET status = 'closed', closed_at = COALESCE(closed_at, UTC_TIMESTAMP()), outcome = ?, updated_by = ? WHERE id = ?",
       [action === "confirm" ? "sold" : "unsold", userId, round.id]);
   }
-  await db.execute("INSERT INTO live_events (session_id, lot_id, user_id, action, created_by) VALUES (?, ?, ?, ?, ?)",
-    [sessionId, lotId, userId, `bidding_${action}`, userId]);
+  await db.execute("INSERT INTO live_events (session_id, lot_id, user_id, action, details, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+    [sessionId, lotId, userId, `bidding_${action}`, JSON.stringify({ source: item.source, item: item.id, round: roundId }), userId]);
   return null;
 }

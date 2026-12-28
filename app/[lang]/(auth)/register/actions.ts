@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { createAccount, pendingToken, readPending, resendWait, sendCode, verifyCode } from "@/lib/accounts";
 import type { Dictionary } from "@/lib/i18n";
 import { isLocale } from "@/lib/i18n";
+import { createSession } from "@/lib/session";
 import { clean, isValid, type Field } from "@/lib/validation";
 
 export type State = {
   error?: keyof Dictionary["auth"]["errors"];
-  notice?: "sent" | "verified";
+  notice?: "sent";
   values?: Record<string, string>;
 };
 
@@ -54,8 +55,21 @@ export async function verify(_: State, form: FormData): Promise<State> {
   if (!/^\d{6}$/.test(code)) return { error: "wrong" };
   const result = await verifyCode(id, code);
   if (result !== "ok") return { error: result };
-  (await cookies()).delete("pending_user");
-  return { notice: "verified" };
+  const jar = await cookies();
+  jar.delete("pending_user");
+
+  // The password was checked before the code was sent, so sign in and go back to the saved auction.
+  const lang = langOf(form);
+  const saved = jar.get("return_to")?.value ?? "";
+  let target = /^\/(en|sw|zh)\/auctions\/[a-z0-9\-]+$/i.test(saved) ? saved : `/${lang}/account`;
+  try {
+    await createSession(id);
+    jar.delete("return_to");
+  } catch (error) {
+    console.error("Sign-in after verification failed:", (error as { code?: string }).code);
+    target = `/${lang}/login`;
+  }
+  redirect(target);
 }
 
 export async function waitTime(): Promise<number> {
