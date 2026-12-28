@@ -4,8 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Countdown } from "@/components/auctions/countdown";
 import { Gallery } from "@/components/auctions/gallery";
-import { LiveViewer } from "@/components/auctions/live-viewer";
-import { WatchLive } from "@/components/auctions/watch-live";
+import { ViewerRoom } from "@/components/live/viewer-room";
 import { getDictionary } from "@/lib/i18n";
 import { liveSession } from "@/lib/live";
 import { listLots } from "@/lib/lots";
@@ -39,9 +38,14 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
       <h1 className="mt-6 break-words font-display text-4xl">{auction.title}</h1>
       <p className="mt-2 text-muted">{date.format(auction.startsAt)} · {auction.location}</p>
       <div className="mt-3"><Countdown start={auction.startsAt.getTime()} end={auction.endsAt.getTime()} t={t} /></div>
-      {broadcast && !user && <WatchLive auctionId={auction.id} lang={lang} signedIn={false} />}
+      {broadcast && !user && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger p-4">
+          <p className="font-semibold text-danger">{d.room.broadcastingNow}</p>
+          <Link href={`/${lang}/login`} className="btn">{d.room.signInToWatch}</Link>
+        </div>
+      )}
       {user && (
-        <LiveViewer auctionId={auction.id} lang={lang} t={d.studio} r={d.room} labels={d.lots}
+        <ViewerRoom auctionId={auction.id} lang={lang} t={d.studio} r={d.room}
           auction={{ title: auction.title, location: auction.location, description: auction.description, date: date.format(auction.startsAt), category, bannerId: auction.bannerId, published: auction.published }} />
       )}
       <p className="mt-5 whitespace-pre-line break-words">{auction.description}</p>

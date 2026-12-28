@@ -258,6 +258,30 @@ const migrations: Migration[] = [
       await db.query("DROP TABLE IF EXISTS live_chat_likes");
     },
   },
+  {
+    // Items typed in during a live session. They are not part of the auction catalogue.
+    id: "0030_create_live_manual_lots",
+    up: table("live_manual_lots", `session_id BIGINT UNSIGNED NOT NULL, auction_id BIGINT UNSIGNED NOT NULL,
+      lot_number VARCHAR(20) NOT NULL, starting_price DECIMAL(15,2) NOT NULL, bid_increment DECIMAL(15,2) NOT NULL,
+      UNIQUE (session_id, lot_number)`),
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS live_manual_lots");
+    },
+  },
+  {
+    // A round, bid or result belongs to either a saved lot (lot_id) or a manual one (manual_lot_id).
+    id: "0031_link_manual_lots",
+    up: async (db) => {
+      if (!(await hasColumn(db, "live_sessions", "presented_manual_id"))) {
+        await db.query("ALTER TABLE live_sessions ADD presented_manual_id BIGINT UNSIGNED NULL");
+      }
+      for (const [name, index] of [["live_lot_rounds", "INDEX"], ["live_bids", "INDEX"], ["live_lot_results", "UNIQUE"]]) {
+        if (await hasColumn(db, name, "manual_lot_id")) continue;
+        await db.query(`ALTER TABLE ${name} MODIFY lot_id BIGINT UNSIGNED NULL,
+          ADD manual_lot_id BIGINT UNSIGNED NULL, ADD ${index} (manual_lot_id)`);
+      }
+    },
+  },
 ];
 
 async function executedIds(db: PoolConnection): Promise<Set<string>> {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ControlRoom } from "@/components/auctioneer/control-room";
+import { AuctioneerRoom } from "@/components/live/auctioneer-room";
 import { getAuctioneer } from "@/lib/auctions";
 import { getDictionary } from "@/lib/i18n";
 import { getSession } from "@/lib/live";
@@ -24,16 +24,18 @@ async function Studio({ params }: { params: Promise<{ lang: string; id: string }
   const auction = await getPublic(stage.auctionId, user.id);
   if (!auction) notFound();
   const [lots, category] = await Promise.all([listLots(auction.id, lang), auctionCategory(auction.id, lang)]);
-  const full = await Promise.all(lots.map(async (lot, index) => ({ ...lot, number: index + 1, media: await listLotMedia(lot.id) })));
+  const full = await Promise.all(lots.map(async (lot, index) => ({
+    ...lot, source: "lot" as const, number: String(index + 1).padStart(3, "0"), media: await listLotMedia(lot.id),
+  })));
   const d = getDictionary(lang);
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "full", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
 
   return (
     <>
-      <ControlRoom sessionId={session.id} auctionId={auction.id} lang={lang} initial={session.status} lots={full} initialLot={stage.lotId}
+      <AuctioneerRoom sessionId={session.id} auctionId={auction.id} lang={lang} initial={session.status} lots={full}
         auction={{ title: auction.title, location: auction.location, description: auction.description, date: date.format(auction.startsAt), category, bannerId: auction.bannerId, published: auction.published }}
-        t={d.studio} r={d.room} labels={d.lots} published={d.auctioneer.published} draft={d.auctioneer.draft} />
-      <Link href={`/${lang}/auctioneer/auctions`} className="nav-link mt-8 inline-block sm:mt-10">{d.studio.back}</Link>
+        t={d.studio} r={d.room} labels={d.lots} />
+      <Link href={`/${lang}/auctioneer/auctions`} className="nav-link mt-8 inline-block">{d.studio.back}</Link>
     </>
   );
 }

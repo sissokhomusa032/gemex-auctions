@@ -21,9 +21,9 @@ export async function auctionCategory(auctionId: number, lang: string) {
 // What this user may do in this session.
 export async function access(sessionId: number, userId: number) {
   const [r] = await rows(
-    `SELECT s.auction_id, s.status, s.room_name, s.comments_enabled, s.pinned_message, s.started_at, a.created_by, a.published_at,
+    `SELECT s.auction_id, s.status, s.room_name, s.started_at, a.created_by, a.published_at,
        (SELECT COUNT(*) FROM live_moderators m WHERE m.auction_id = a.id AND m.user_id = ? AND m.deleted_at IS NULL) AS moderator,
-       p.chat_blocked_at, p.blocked_at
+       p.blocked_at
      FROM live_sessions s JOIN auctions a ON a.id = s.auction_id
      LEFT JOIN live_participants p ON p.session_id = s.id AND p.user_id = ? AND p.deleted_at IS NULL
      WHERE s.id = ? AND s.deleted_at IS NULL AND a.deleted_at IS NULL`, [userId, userId, sessionId]);
@@ -32,9 +32,8 @@ export async function access(sessionId: number, userId: number) {
   if (!isOwner && !r.published_at) return null;
   return {
     auctionId: Number(r.auction_id), ownerId: Number(r.created_by), status: String(r.status), room: String(r.room_name),
-    commentsEnabled: Boolean(r.comments_enabled), pinned: r.pinned_message ? String(r.pinned_message) : null,
     startedAt: iso(r.started_at), isOwner, canModerate: isOwner || Number(r.moderator) > 0,
-    chatBlocked: Boolean(r.chat_blocked_at), blocked: !isOwner && Boolean(r.blocked_at),
+    blocked: !isOwner && Boolean(r.blocked_at),
   };
 }
 export type Access = NonNullable<Awaited<ReturnType<typeof access>>>;
@@ -57,52 +56,39 @@ export async function leaveParticipant(sessionId: number, userId: number) {
     [userId, sessionId, userId]);
 }
 
-export async function roomState(sessionId: number, a: Access, userId: number, lang: string) {
-  const comments = await rows(
-    `SELECT c.id, c.user_id, c.message, c.created_at, u.full_name, p.chat_blocked_at,
-       (SELECT COUNT(*) FROM live_chat_likes l WHERE l.chat_id = c.id AND l.deleted_at IS NULL) AS likes,
-       (SELECT COUNT(*) FROM live_chat_likes l WHERE l.chat_id = c.id AND l.user_id = ? AND l.deleted_at IS NULL) AS liked,
-       (SELECT COUNT(*) FROM live_moderators m WHERE m.auction_id = ? AND m.user_id = c.user_id AND m.deleted_at IS NULL) AS moderator
-     FROM live_chat c JOIN users u ON u.id = c.user_id
-     LEFT JOIN live_participants p ON p.session_id = c.session_id AND p.user_id = c.user_id
-     WHERE c.session_id = ? AND c.deleted_at IS NULL ORDER BY c.id DESC LIMIT 50`, [userId, a.auctionId, sessionId]);
+export async function roomState(sessionId: number, a: Access, lang: string) {
   const participants = await rows(
-    `SELECT user_id, name, role, joined_at, left_at, chat_blocked_at, blocked_at FROM live_participants
+    `SELECT user_id, name, left_at, blocked_at FROM live_participants
      WHERE session_id = ? AND deleted_at IS NULL ORDER BY left_at IS NOT NULL, name LIMIT 500`, [sessionId]);
   const rounds = await rows(
-    `SELECT lot_id, status, outcome FROM live_lot_rounds WHERE auction_id = ? AND deleted_at IS NULL ORDER BY id`, [a.auctionId]);
-  const latest = new Map(rounds.map((r) => [Number(r.lot_id), r]));
+    "SELECT lot_id, manual_lot_id, status, outcome FROM live_lot_rounds WHERE auction_id = ? AND deleted_at IS NULL ORDER BY id", [a.auctionId]);
+  const latest = new Map(rounds.map((r) => [r.manual_lot_id ? `manual-${r.manual_lot_id}` : `lot-${r.lot_id}`, r]));
+  const result = (key: string) => ({
+    outcome: latest.get(key)?.outcome ? String(latest.get(key)!.outcome) : null,
+    open: latest.get(key)?.status === "open",
+  });
   const lots = await listLots(a.auctionId, lang);
+  const manual = await rows(
+    "SELECT id, lot_number, starting_price FROM live_manual_lots WHERE session_id = ? AND deleted_at IS NULL ORDER BY id", [sessionId]);
 
   return {
-    startedAt: a.startedAt, commentsEnabled: a.commentsEnabled, pinned: a.pinned, isOwner: a.isOwner,
-    canModerate: a.canModerate, chatBlocked: a.chatBlocked,
-    comments: comments.reverse().map((c) => ({
-      id: Number(c.id), userId: Number(c.user_id), name: String(c.full_name), message: String(c.message),
-      at: iso(c.created_at)!, likes: Number(c.likes), liked: Number(c.liked) > 0,
-      host: Number(c.user_id) === a.ownerId, moderator: Number(c.moderator) > 0, chatBlocked: Boolean(c.chat_blocked_at),
-    })),
+    startedAt: a.startedAt,
     watching: participants.filter((p) => !p.left_at && !p.blocked_at).length,
     participants: a.canModerate ? participants.map((p) => ({
-      userId: Number(p.user_id), name: String(p.name), role: String(p.role), joinedAt: iso(p.joined_at),
-      online: !p.left_at, chatBlocked: Boolean(p.chat_blocked_at), blocked: Boolean(p.blocked_at),
+      userId: Number(p.user_id), name: String(p.name), online: !p.left_at, blocked: Boolean(p.blocked_at),
     })) : [],
     lots: lots.map((lot, index) => ({
-      id: lot.id, number: index + 1, name: lot.name, category: lot.category, startingPrice: lot.startingPrice,
-      outcome: latest.get(lot.id)?.outcome ? String(latest.get(lot.id)!.outcome) : null,
-      open: latest.get(lot.id)?.status === "open",
+      id: lot.id, number: String(index + 1).padStart(3, "0"), name: lot.name, startingPrice: lot.startingPrice, ...result(`lot-${lot.id}`),
+    })),
+    manual: manual.map((m) => ({
+      id: Number(m.id), number: String(m.lot_number), startingPrice: Number(m.starting_price), ...result(`manual-${m.id}`),
     })),
   };
 }
 export type RoomData = Awaited<ReturnType<typeof roomState>>;
 
 export type RoomCommand =
-  | { type: "comment"; message: string }
-  | { type: "like" | "remove"; commentId: number }
-  | { type: "chatBlock"; userId: number; blocked: boolean }
   | { type: "sessionBlock"; userId: number; blocked: boolean }
-  | { type: "comments"; enabled: boolean }
-  | { type: "pin"; message: string }
   | { type: "leave" };
 
 // A participant row for someone who is blocked before (or without) joining the video.
@@ -118,53 +104,10 @@ export async function command(sessionId: number, userId: number, c: RoomCommand)
     await leaveParticipant(sessionId, userId);
     return true;
   }
-  if (a.status === "completed" || a.status === "cancelled") return false;
-
-  if (c.type === "comment") {
-    const message = String(c.message).trim();
-    if (!message || message.length > 500 || a.chatBlocked || (!a.commentsEnabled && !a.canModerate)) return false;
-    const recent = await rows(
-      "SELECT id FROM live_chat WHERE session_id = ? AND user_id = ? AND created_at > CURRENT_TIMESTAMP - INTERVAL 2 SECOND", [sessionId, userId]);
-    if (recent.length) return false;
-    await run("INSERT INTO live_chat (session_id, user_id, message, created_by) VALUES (?, ?, ?, ?)", [sessionId, userId, message, userId]);
-    return true;
-  }
-  if (c.type === "like") {
-    const found = await rows("SELECT id FROM live_chat WHERE id = ? AND session_id = ? AND deleted_at IS NULL", [c.commentId, sessionId]);
-    if (!found.length) return false;
-    await run(
-      `INSERT INTO live_chat_likes (chat_id, user_id, created_by) VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE deleted_at = IF(deleted_at IS NULL, UTC_TIMESTAMP(), NULL), updated_by = VALUES(created_by)`,
-      [c.commentId, userId, userId]);
-    return true;
-  }
-  if (c.type === "comments" || c.type === "pin") {
-    if (!a.isOwner) return false;
-    if (c.type === "comments") {
-      await run("UPDATE live_sessions SET comments_enabled = ?, updated_by = ? WHERE id = ?", [c.enabled ? 1 : 0, userId, sessionId]);
-    } else {
-      const message = String(c.message).trim().slice(0, 500) || null;
-      await run("UPDATE live_sessions SET pinned_message = ?, pinned_at = IF(? IS NULL, NULL, UTC_TIMESTAMP()), updated_by = ? WHERE id = ?",
-        [message, message, userId, sessionId]);
-    }
-    return true;
-  }
-  if (!a.canModerate) return false;
-  if (c.type === "remove") {
-    await run("UPDATE live_chat SET deleted_at = UTC_TIMESTAMP(), deleted_by = ? WHERE id = ? AND session_id = ? AND deleted_at IS NULL",
-      [userId, c.commentId, sessionId]);
-    return true;
-  }
-  // Only the two blocking commands are left, and both name a user.
-  if (!("userId" in c)) return false;
+  if (a.status === "completed" || a.status === "cancelled" || !a.canModerate) return false;
   // Nobody can block the auctioneer or themselves.
   if (c.userId === a.ownerId || c.userId === userId) return false;
   await ensureParticipant(sessionId, c.userId);
-  if (c.type === "chatBlock") {
-    await run("UPDATE live_participants SET chat_blocked_at = IF(? = 1, UTC_TIMESTAMP(), NULL), updated_by = ? WHERE session_id = ? AND user_id = ?",
-      [c.blocked ? 1 : 0, userId, sessionId, c.userId]);
-    return true;
-  }
   // Unblocking lets them join again. It does not reconnect them.
   if (!c.blocked) {
     await run("UPDATE live_participants SET blocked_at = NULL, updated_by = ? WHERE session_id = ? AND user_id = ?", [userId, sessionId, c.userId]);

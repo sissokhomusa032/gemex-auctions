@@ -151,7 +151,7 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
   });
   const actions = (row: AuctionRow) => (
     <div className="erp-actions">
-      {row.published && row.lots > 0 && (
+      {row.published && (
         <button type="button" className="erp-btn is-primary" disabled={busy} onClick={() => goLive(row.id)}><Icon name="live" className="size-4" />{t.goLive}</button>
       )}
       <Link href={`/${lang}/auctioneer/${row.id}`} className="erp-icon" title={t.preview} aria-label={t.preview}><Icon name="view" className="size-4" /></Link>
