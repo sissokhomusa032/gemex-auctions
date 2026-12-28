@@ -229,7 +229,7 @@ export function ControlRoom(props: Props) {
       <div className="flex flex-col md:grid md:grid-cols-2 lg:grid-cols-12">
         <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:border-r lg:border-border">
           <section className="order-1 bg-stage text-on-inverse">
-            <div className="relative aspect-video w-full overflow-hidden">
+            <div className="relative aspect-video w-full overflow-hidden lg:max-h-[52vh]">
               <video ref={video} autoPlay muted playsInline className="h-full w-full object-cover" />
               {onScreen && (
                 <p className="absolute bottom-3 left-3 right-3 w-fit rounded-lg bg-stage px-3 py-1 text-xs font-bold">
@@ -324,6 +324,7 @@ export function ControlRoom(props: Props) {
 
         <div className="contents lg:col-span-5 lg:flex lg:flex-col">
           <div className="order-2">
+            {!stage && <p role="status" className="min-h-48 bg-surface p-6 text-muted">{offline ? t.failed : `${t.connecting}…`}</p>}
             {stage && <BidPanel stage={stage} host lang={lang} t={t} r={r} refresh={refresh} showHistory={tab === "bids"}
               tabs={<Tabs className="md:hidden" value={tab} onChange={setTab} tabs={[["lots", labels.title], ["bids", t.bids], ["comments", r.comments]]} />} />}
           </div>

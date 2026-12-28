@@ -14,6 +14,8 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  // The live room needs the whole width, so there the menu stays closed until asked for.
+  const room = /\/auctioneer\/live\/\d+$/.test(pathname);
   const base = `/${lang}/auctioneer`;
   // Pages under /soon are not built yet.
   const groups: { title: string; items: { label: string; icon: IconName; href: string }[] }[] = [
@@ -41,8 +43,8 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
 
   return (
     <div className="-mx-5 -my-12 flex min-h-screen bg-surface">
-      {open && <button type="button" aria-label={t.collapse} className="fixed inset-0 z-30 bg-foreground/40 lg:hidden" onClick={() => setOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 overflow-y-auto bg-inverse p-3 text-on-inverse transition-all lg:static ${open ? "" : "max-lg:invisible max-lg:-translate-x-full"} ${collapsed ? "lg:w-20" : ""}`}>
+      {open && <button type="button" aria-label={t.collapse} className={`fixed inset-0 z-30 bg-foreground/40 ${room ? "" : "lg:hidden"}`} onClick={() => setOpen(false)} />}
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 overflow-y-auto bg-inverse p-3 text-on-inverse transition-all ${room ? (open ? "" : "invisible -translate-x-full") : `lg:static ${open ? "" : "max-lg:invisible max-lg:-translate-x-full"} ${collapsed ? "lg:w-20" : ""}`}`}>
         <div className={`border-b border-on-inverse/15 px-3 pb-4 pt-2 ${collapsed ? "lg:sr-only" : ""}`}>
           <p className="font-display text-xl">{brand}</p>
           <p className="truncate text-sm opacity-75">{name}</p>
@@ -70,7 +72,7 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center gap-3 border-b border-border bg-background px-4 py-3">
           <button type="button" aria-label={t.collapse} className="rounded-lg border border-border px-3 py-1.5"
-            onClick={() => (window.matchMedia("(min-width: 64rem)").matches ? setCollapsed(!collapsed) : setOpen(true))}><Icon name="menu" /></button>
+            onClick={() => (!room && window.matchMedia("(min-width: 64rem)").matches ? setCollapsed(!collapsed) : setOpen(true))}><Icon name="menu" /></button>
           <p className="min-w-0 truncate font-display text-xl">{current}</p>
           <div className="ml-auto">
             <LanguageSwitcher current={lang} label="Language" />
