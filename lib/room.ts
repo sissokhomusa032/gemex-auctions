@@ -1,6 +1,7 @@
 import "server-only";
 import { RoomServiceClient } from "livekit-server-sdk";
 import type { RowDataPacket } from "mysql2/promise";
+import { shared } from "./cache";
 import { getPool } from "./db";
 import { isLocale } from "./i18n";
 import { livekitConfig } from "./livekit";
@@ -18,7 +19,7 @@ export async function auctionCategory(auctionId: number, lang: string) {
   return r ? String(r.name) : null;
 }
 
-// What this user may do in this session.
+// What this user may do in this session. Always read fresh; never cached.
 export async function access(sessionId: number, userId: number) {
   const [r] = await rows(
     `SELECT s.auction_id, s.status, s.room_name, s.started_at, a.created_by, a.published_at,
@@ -49,12 +50,12 @@ export async function joinParticipant(sessionId: number, userId: number) {
      ON DUPLICATE KEY UPDATE live_participants.left_at = NULL,
        live_participants.joined_at = COALESCE(live_participants.joined_at, UTC_TIMESTAMP()), live_participants.deleted_at = NULL`,
     [sessionId, sessionId, userId]);
-  // live_participants keeps one row per person, so every visit is recorded here.
-  await run("INSERT INTO live_events (session_id, user_id, action, created_by) VALUES (?, ?, 'viewer_joined', ?)", [sessionId, userId, userId]);
+  // Durable join audit; webhook connections are additionally recorded per participant_sid in live_visits.
+  await run("INSERT INTO live_events (session_id, user_id, action, created_by) VALUES (?, ?, 'viewer_joined', ?)",
+    [sessionId, userId, userId]).catch(() => {});
 }
 
 export async function leaveParticipant(sessionId: number, userId: number) {
-  // Recorded only if this person was still marked as present.
   await run(
     `INSERT INTO live_events (session_id, user_id, action, created_by)
      SELECT session_id, user_id, 'viewer_left', user_id FROM live_participants WHERE session_id = ? AND user_id = ? AND left_at IS NULL`,
@@ -63,18 +64,39 @@ export async function leaveParticipant(sessionId: number, userId: number) {
     [userId, sessionId, userId]);
 }
 
-export async function roomState(sessionId: number, a: Access, lang: string) {
-  const participants = await rows(
+export async function roomState(sessionId: number, a: Access, lang: string, version = 0) {
+  // Everyone shares one copy of the room. Only moderators load the list of people.
+  const [common, participants] = await Promise.all([
+    shared(`room:${sessionId}:${lang}:v${version}`, () => sharedRoom(sessionId, a.auctionId, lang)),
+    a.canModerate ? listParticipants(sessionId) : [],
+  ]);
+  return { ...common, startedAt: a.startedAt, participants };
+}
+export type RoomData = Awaited<ReturnType<typeof roomState>>;
+
+async function listParticipants(sessionId: number) {
+  const people = await rows(
     `SELECT user_id, name, left_at, blocked_at FROM live_participants
      WHERE session_id = ? AND deleted_at IS NULL ORDER BY left_at IS NOT NULL, name LIMIT 500`, [sessionId]);
+  return people.map((p) => ({ userId: Number(p.user_id), name: String(p.name), online: !p.left_at, blocked: Boolean(p.blocked_at) }));
+}
+
+async function sharedRoom(sessionId: number, auctionId: number, lang: string) {
+  // Recent heartbeats give a live viewer count without a database write from every state poll.
+  // LiveKit webhook visits and live_participants remain the durable attendance audit.
+  const [present] = await rows(
+    `SELECT (SELECT COUNT(*) FROM live_viewer_heartbeats WHERE session_id = ? AND last_seen_at > UTC_TIMESTAMP() - INTERVAL 20 SECOND AND deleted_at IS NULL) AS recent,
+       (SELECT COUNT(*) FROM live_participants WHERE session_id = ? AND deleted_at IS NULL AND left_at IS NULL AND blocked_at IS NULL) AS joined`,
+    [sessionId, sessionId]);
+  const watching = Math.max(Number(present.recent), Number(present.joined));
   const rounds = await rows(
-    "SELECT lot_id, manual_lot_id, status, outcome FROM live_lot_rounds WHERE auction_id = ? AND deleted_at IS NULL ORDER BY id", [a.auctionId]);
+    "SELECT lot_id, manual_lot_id, status, outcome FROM live_lot_rounds WHERE auction_id = ? AND deleted_at IS NULL ORDER BY id", [auctionId]);
   const latest = new Map(rounds.map((r) => [r.manual_lot_id ? `manual-${r.manual_lot_id}` : `lot-${r.lot_id}`, r]));
   const result = (key: string) => ({
     outcome: latest.get(key)?.outcome ? String(latest.get(key)!.outcome) : null,
     open: latest.get(key)?.status === "open",
   });
-  const lots = await listLots(a.auctionId, lang);
+  const lots = await listLots(auctionId, lang);
   const manual = await rows(
     "SELECT id, lot_number, starting_price FROM live_manual_lots WHERE session_id = ? AND deleted_at IS NULL ORDER BY id", [sessionId]);
 
@@ -94,13 +116,9 @@ export async function roomState(sessionId: number, a: Access, lang: string) {
   }
 
   return {
-    startedAt: a.startedAt,
     pausedSeconds,
     pausedAt: iso(pausedAt),
-    watching: participants.filter((p) => !p.left_at && !p.blocked_at).length,
-    participants: a.canModerate ? participants.map((p) => ({
-      userId: Number(p.user_id), name: String(p.name), online: !p.left_at, blocked: Boolean(p.blocked_at),
-    })) : [],
+    watching,
     lots: lots.map((lot, index) => ({
       id: lot.id, number: String(index + 1).padStart(3, "0"), name: lot.name, startingPrice: lot.startingPrice, ...result(`lot-${lot.id}`),
     })),
@@ -109,7 +127,6 @@ export async function roomState(sessionId: number, a: Access, lang: string) {
     })),
   };
 }
-export type RoomData = Awaited<ReturnType<typeof roomState>>;
 
 export type RoomCommand =
   | { type: "sessionBlock"; userId: number; blocked: boolean }
@@ -126,6 +143,7 @@ export async function command(sessionId: number, userId: number, c: RoomCommand)
   if (!a || a.blocked) return false;
   if (c.type === "leave") {
     await leaveParticipant(sessionId, userId);
+    await run("DELETE FROM live_viewer_heartbeats WHERE session_id = ? AND user_id = ?", [sessionId, userId]).catch(() => {});
     return true;
   }
   if (a.status === "completed" || a.status === "cancelled" || !a.canModerate) return false;
@@ -139,6 +157,7 @@ export async function command(sessionId: number, userId: number, c: RoomCommand)
   }
   await run("UPDATE live_participants SET blocked_at = UTC_TIMESTAMP(), left_at = UTC_TIMESTAMP(), updated_by = ? WHERE session_id = ? AND user_id = ?",
     [userId, sessionId, c.userId]);
+  await run("DELETE FROM live_viewer_heartbeats WHERE session_id = ? AND user_id = ?", [sessionId, c.userId]).catch(() => {});
   const config = livekitConfig();
   if (config) {
     const rooms = new RoomServiceClient(config.url.replace(/^ws/, "http"), config.apiKey, config.apiSecret);

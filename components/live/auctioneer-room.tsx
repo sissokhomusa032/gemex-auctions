@@ -31,7 +31,7 @@ export function AuctioneerRoom({ sessionId, auctionId, lang, initial, auction, l
   const video = useRef<HTMLVideoElement>(null);
   const tracks = useRef<LocalTrack[]>([]);
   const room = useRef<Room | null>(null);
-  const { stage: latest, offline, refresh } = useStage(auctionId, lang);
+  const { stage: latest, offline, refresh, signal } = useStage(auctionId, lang);
   const stage = latest?.sessionId === sessionId ? latest : null;
   const duration = useElapsed(stage?.room.startedAt, stage?.room.pausedSeconds, stage?.room.pausedAt);
 
@@ -82,6 +82,9 @@ export function AuctioneerRoom({ sessionId, auctionId, lang, initial, auction, l
       const next = new Room();
       const count = () => setViewers(next.remoteParticipants.size);
       next.on(RoomEvent.ParticipantConnected, count).on(RoomEvent.ParticipantDisconnected, count)
+        .on(RoomEvent.DataReceived, (payload, sender, _kind, topic) => {
+          if (!sender && topic === "auction") signal(payload);
+        })
         .on(RoomEvent.Reconnecting, () => setConnection("reconnecting"))
         .on(RoomEvent.Reconnected, () => setConnection("connected"))
         .on(RoomEvent.ConnectionQualityChanged, (value: ConnectionQuality, participant) => {

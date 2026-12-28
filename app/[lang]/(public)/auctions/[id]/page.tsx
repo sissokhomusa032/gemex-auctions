@@ -48,7 +48,7 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
         </div>
       )}
       {user && (
-        <ViewerRoom auctionId={auction.id} lang={lang} autoJoin={autoJoin} t={d.studio} r={d.room}
+        <ViewerRoom auctionId={auction.id} userId={user.id} lang={lang} autoJoin={autoJoin} t={d.studio} r={d.room}
           auction={{ title: auction.title, location: auction.location, description: auction.description, date: date.format(auction.startsAt), category, bannerId: auction.bannerId, published: auction.published }} />
       )}
       <p className="mt-5 whitespace-pre-line break-words">{auction.description}</p>

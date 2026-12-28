@@ -5,6 +5,8 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 import { livekitConfig } from "./livekit";
 import { access, joinParticipant } from "./room";
+import { syncAuctionState } from "./bids";
+import { bumpState } from "./announce";
 
 export type LiveStatus = "ready" | "live" | "paused" | "completed" | "cancelled";
 export type LiveAction = "start" | "pause" | "end";
@@ -61,6 +63,7 @@ export async function openSession(auctionId: number, userId: number): Promise<nu
       "INSERT INTO live_sessions (auction_id, room_name, status, created_by) VALUES (?, ?, 'ready', ?)",
       [auctionId, `gemex-${auctionId}-${randomUUID()}`, userId]);
     await log(made.insertId, userId, "session_created");
+    await syncAuctionState(made.insertId);
     return made.insertId;
   } catch (error) {
     if ((error as { code?: string }).code !== "ER_DUP_ENTRY") throw error;
@@ -84,14 +87,18 @@ export async function changeSession(id: number, action: LiveAction, user: { id: 
        started_at = COALESCE(started_at, UTC_TIMESTAMP()), updated_by = ? WHERE id = ? AND status IN ('ready','paused','live')`,
       [room.sid, user.id, user.id, id]);
     await log(id, user.id, session.status === "paused" ? "session_resumed" : session.status === "live" ? "broadcaster_reconnected" : "session_started");
+    await bumpState(id, user.id);
     const token = new AccessToken(config.apiKey, config.apiSecret, { identity: `user-${user.id}`, name: user.name, ttl: "2h" });
     token.addGrant({ roomJoin: true, room: session.room, canPublish: true, canSubscribe: true, canPublishData: false, roomAdmin: true });
     return { status: "live" as const, url: config.url, token: await token.toJwt() };
   }
   if (action === "pause") {
-    await pool.execute("UPDATE live_sessions SET status = 'paused', updated_by = ? WHERE id = ? AND status = 'live'", [user.id, id]);
+    const [paused] = await pool.execute<ResultSetHeader>("UPDATE live_sessions SET status = 'paused', updated_by = ? WHERE id = ? AND status = 'live'", [user.id, id]);
     // A second pause click is not a second pause.
-    if (session.status === "live") await log(id, user.id, "session_paused");
+    if (paused.affectedRows) {
+      await log(id, user.id, "session_paused");
+      await bumpState(id, user.id);
+    }
     return { status: "paused" as const };
   }
   // A session that never started is cancelled. Ending never picks a winner.
@@ -106,6 +113,7 @@ export async function changeSession(id: number, action: LiveAction, user: { id: 
   await pool.execute(
     "UPDATE live_lot_rounds SET status = 'closed', closed_at = UTC_TIMESTAMP(), updated_by = ? WHERE session_id = ? AND status = 'open'", [user.id, id]);
   await log(id, user.id, "session_ended");
+  await bumpState(id, user.id);
   // The room may already be gone.
   await rooms.deleteRoom(session.room).catch(() => {});
   return { status };

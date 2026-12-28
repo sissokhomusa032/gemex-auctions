@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { bidAction } from "@/app/[lang]/bid-actions";
+import { BidDialog } from "@/components/live/bid-dialog";
 import { button, clock, lotLabel, Modal, money, pill, plain, primary, type Stage } from "@/components/live/shared";
 import type { BidAction } from "@/lib/bids";
 import type { Dictionary } from "@/lib/i18n";
@@ -10,8 +11,10 @@ type Props = { stage: Stage; host: boolean; lang: string; t: Dictionary["studio"
 
 // The item being sold, its bidding figures and the bidding buttons.
 export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
-  // The first press asks, the second press does it. The item and amount are fixed when asked.
-  const [asking, setAsking] = useState<{ action: BidAction; source: "lot" | "manual"; id: number; label: string; amount: number } | null>(null);
+  // The first press asks, the second press does it. The item is fixed when asked.
+  const [asking, setAsking] = useState<{ action: BidAction; source: "lot" | "manual"; id: number; label: string } | null>(null);
+  // A bid belongs to the round that was open when the dialog was opened.
+  const [offer, setOffer] = useState<{ source: "lot" | "manual"; id: number; label: string; roundId: number; highest: string | null; next: string; version: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { lot, bidding } = stage;
@@ -31,13 +34,19 @@ export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
   const title = `${lotLabel(lot.number)}${lot.name ? ` — ${lot.name}` : ""}`;
   const ask = (action: BidAction) => {
     setProblem(null);
-    setAsking({ action, source: lot.source, id: lot.id, label: title, amount: action === "bid" ? bidding.next : 0 });
+    setAsking({ action, source: lot.source, id: lot.id, label: title });
   };
+  const offerBid = () => {
+    setProblem(null);
+    if (bidding.roundId === null) return;
+    setOffer({ source: lot.source, id: lot.id, label: title, roundId: bidding.roundId, highest: top?.amountStr ?? null, next: bidding.nextStr, version: stage.version });
+  };
+  const sameRound = !!offer && offer.roundId === bidding.roundId;
 
   async function go() {
     if (!asking) return;
     setBusy(true);
-    const error = await bidAction(stage.sessionId, { source: asking.source, id: asking.id }, asking.action, asking.amount).catch(() => "failed" as const);
+    const { error } = await bidAction(stage.sessionId, { source: asking.source, id: asking.id }, asking.action).catch(() => ({ error: "failed" as const }));
     setProblem(error && (error === "moved" ? t.moved : t.bidFailed));
     setAsking(null);
     setBusy(false);
@@ -78,7 +87,7 @@ export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
             {control("unsold", (state === "open" || state === "closed") && !top, `${plain} text-danger`)}
           </div>
         ) : (
-          <button type="button" disabled={!bidding.canBid || stage.status !== "live" || busy} onClick={() => ask("bid")} className={`${primary} min-h-12 w-full text-base`}>
+          <button type="button" disabled={!bidding.canBid || stage.status !== "live" || busy} onClick={offerBid} className={`${primary} min-h-12 w-full text-base`}>
             {t.placeBid} · {money(lang, bidding.next)}
           </button>
         )}
@@ -88,15 +97,27 @@ export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
 
       {asking && (
         <Modal>
-          <h2 className="font-display text-xl">{asking.action === "bid" ? r.confirmBid : names[asking.action]}</h2>
+          <h2 className="font-display text-xl">{names[asking.action]}</h2>
           <p className="mt-1 break-words text-muted">{asking.label}</p>
-          {asking.action === "bid" && <p className="mt-3 font-display text-3xl tabular-nums text-primary-strong">{money(lang, asking.amount)}</p>}
           {asking.action === "confirm" && top && <p className="mt-3 font-bold">{top.name} · {money(lang, top.amount)}</p>}
           <div className="mt-6 flex justify-end gap-2 border-t border-border pt-3">
             <button type="button" className={plain} onClick={() => setAsking(null)}>{t.cancel}</button>
             <button type="button" className={primary} disabled={busy} onClick={go}>{t.confirm}</button>
           </div>
         </Modal>
+      )}
+
+      {offer && (
+        <BidDialog lang={lang} label={offer.label} close={() => setOffer(null)}
+          highest={sameRound ? top?.amountStr ?? null : offer.highest} next={sameRound ? bidding.nextStr : offer.next}
+          version={sameRound ? stage.version : offer.version} roundId={offer.roundId}
+          competitor={sameRound ? stage.competitor : null}
+          open={sameRound && state === "open" && stage.status === "live"}
+          submit={async (amount, requestKey, version) => {
+            const result = await bidAction(stage.sessionId, { source: offer.source, id: offer.id }, "bid", { amount, roundId: offer.roundId, requestKey, version });
+            refresh();
+            return result;
+          }} />
       )}
     </section>
   );
@@ -109,8 +130,8 @@ export function BidHistory({ stage, lang, r }: { stage: Stage; lang: string; r: 
       <h2 className="mb-2 font-display text-xl">{r.bidHistory}</h2>
       {bids.length === 0 ? <p className="text-sm text-muted">{r.noBids}</p> : (
         <ol className="max-h-72 divide-y divide-border overflow-y-auto border-y border-border">
-          {bids.map((bid) => (
-            <li key={bid.amount} className="flex items-center justify-between gap-3 py-2 text-sm">
+          {bids.map((bid, index) => (
+            <li key={`${bid.amount}-${index}`} className="flex items-center justify-between gap-3 py-2 text-sm">
               <span className="min-w-0">
                 <span className="break-words">{bid.name}{bid.mine && ` (${r.you})`}</span>
                 <span className="block text-xs tabular-nums text-muted">{clock(lang, bid.at, true)}</span>

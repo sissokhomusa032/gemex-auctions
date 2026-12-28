@@ -1,5 +1,6 @@
 "use server";
 
+import { announce } from "@/lib/announce";
 import { getAuctioneer } from "@/lib/auctions";
 import { changeSession, openSession, type LiveAction } from "@/lib/live";
 import { presentLot, presentManual, type ManualError, type ManualInput } from "@/lib/stage";
@@ -44,7 +45,10 @@ export async function controlLive(sessionId: number, action: LiveAction) {
   const user = await getAuctioneer();
   if (!user || !isId(sessionId) || !["start", "pause", "end"].includes(action)) return { error: "failed" as const };
   try {
-    return await changeSession(sessionId, action, user);
+    const result = await changeSession(sessionId, action, user);
+    // Viewers learn of a start or pause at once. Ending removes the room, so the poll covers that.
+    if (!("error" in result)) await announce(sessionId);
+    return result;
   } catch (error) {
     log(error);
     return { error: "failed" as const };

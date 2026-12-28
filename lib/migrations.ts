@@ -11,6 +11,11 @@ async function hasColumn(db: PoolConnection, tableName: string, column: string) 
   return rows.length > 0;
 }
 
+async function hasIndex(db: PoolConnection, tableName: string, index: string) {
+  const [rows] = await db.query<RowDataPacket[]>("SHOW INDEX FROM ?? WHERE Key_name = ?", [tableName, index]);
+  return rows.length > 0;
+}
+
 // English, Swahili, Chinese.
 const categories = [
   ["Gemstones", "Vito", "宝石"],
@@ -62,6 +67,39 @@ const liveTables: [string, string, string][] = [
     INDEX (session_id, id)`],
   ["0025", "live_moderators", `auction_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NOT NULL, UNIQUE (auction_id, user_id)`],
   ["0026", "live_webhooks", `event_id VARCHAR(80) NOT NULL UNIQUE, event VARCHAR(40) NOT NULL`],
+];
+
+const liveIndexes = [
+  ["live_lot_rounds", "live_rounds_auction", "auction_id"],
+  ["live_events", "live_events_action", "session_id, action, created_at"],
+  ["live_events", "live_events_user", "user_id, created_at"],
+  ["live_participants", "live_participants_user", "session_id, user_id"],
+];
+
+// Composite indexes added in 0037 for auction/session/lot/round/bidder/time/amount access paths.
+const performanceIndexes: [string, string, string][] = [
+  ["live_bids", "live_bids_round_time", "round_id, created_at, id"],
+  ["live_bids", "live_bids_round_user", "round_id, user_id"],
+  ["live_bids", "live_bids_round_amount_time", "round_id, amount, created_at"],
+  ["live_bids", "live_bids_user_time", "user_id, created_at"],
+  ["live_bids", "live_bids_auction_time", "auction_id, created_at"],
+  ["live_bids", "live_bids_lot_time", "lot_id, created_at"],
+  ["live_bids", "live_bids_manual_time", "manual_lot_id, created_at"],
+  ["live_lot_rounds", "live_rounds_session_lot", "session_id, lot_id, id"],
+  ["live_lot_rounds", "live_rounds_session_status", "session_id, status, id"],
+  ["live_lot_rounds", "live_rounds_auction_opened", "auction_id, opened_at"],
+  ["live_lot_rounds", "live_rounds_manual", "manual_lot_id, id"],
+  ["live_events", "live_events_session_time", "session_id, created_at, id"],
+  ["live_events", "live_events_user_action_time", "user_id, action, created_at"],
+  ["live_events", "live_events_action_time", "action, created_at"],
+  ["live_participants", "live_participants_present", "session_id, left_at, blocked_at"],
+  ["live_participants", "live_participants_user_session", "user_id, session_id"],
+  ["live_sessions", "live_sessions_auction_status", "auction_id, status, id"],
+  ["live_manual_lots", "live_manual_lots_session_lot", "session_id, id"],
+  ["live_lot_results", "live_lot_results_auction_time", "auction_id, confirmed_at"],
+  ["live_lot_results", "live_lot_results_winner", "winner_user_id, confirmed_at"],
+  ["live_visits", "live_visits_session_left", "session_id, left_at"],
+  ["live_visits", "live_visits_session_user", "session_id, user_id"],
 ];
 
 // Add new migrations at the end. Never edit one that has already run.
@@ -306,6 +344,132 @@ const migrations: Migration[] = [
     down: async (db) => {
       for (const name of [...liveTables.map(([, table]) => table), "live_manual_lots"]) {
         if (await hasColumn(db, name, "organization_id")) await db.query(`ALTER TABLE ${name} DROP COLUMN organization_id`);
+      }
+    },
+  },
+  {
+    // Repeat-safe bidding and the indexes used by the live room. No existing row is changed.
+    id: "0034_add_bid_request_key_and_indexes",
+    up: async (db) => {
+      if (!(await hasColumn(db, "live_bids", "request_key"))) {
+        await db.query("ALTER TABLE live_bids ADD request_key VARCHAR(36) NULL, ADD UNIQUE KEY live_bids_request (user_id, request_key)");
+      }
+      for (const [tableName, index, columns] of liveIndexes) {
+        const [found] = await db.query<RowDataPacket[]>(`SHOW INDEX FROM ${tableName} WHERE Key_name = '${index}'`);
+        if (!found.length) await db.query(`ALTER TABLE ${tableName} ADD INDEX ${index} (${columns})`);
+      }
+    },
+    down: async (db) => {
+      for (const [tableName, index] of liveIndexes) {
+        const [found] = await db.query<RowDataPacket[]>(`SHOW INDEX FROM ${tableName} WHERE Key_name = '${index}'`);
+        if (found.length) await db.query(`ALTER TABLE ${tableName} DROP INDEX ${index}`);
+      }
+      if (await hasColumn(db, "live_bids", "request_key")) {
+        await db.query("ALTER TABLE live_bids DROP INDEX live_bids_request, DROP COLUMN request_key");
+      }
+    },
+  },
+  {
+    // Authoritative per-session state with monotonic versions for bid correctness and reconnect sync.
+    id: "0035_live_auction_state_and_versions",
+    up: async (db) => {
+      await table("live_auction_state", `session_id BIGINT UNSIGNED NOT NULL, auction_id BIGINT UNSIGNED NOT NULL,
+        organization_id BIGINT UNSIGNED NULL, state_version BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        round_id BIGINT UNSIGNED NULL, round_version BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        status VARCHAR(10) NOT NULL DEFAULT 'none', auction_status VARCHAR(12) NOT NULL DEFAULT 'ready',
+        current_lot_source VARCHAR(8) NULL, current_lot_id BIGINT UNSIGNED NULL,
+        highest_bid_id BIGINT UNSIGNED NULL, highest_amount DECIMAL(15,2) NULL, highest_user_id BIGINT UNSIGNED NULL,
+        bid_count INT UNSIGNED NOT NULL DEFAULT 0, next_amount DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+        winner_user_id BIGINT UNSIGNED NULL, delivery_mode VARCHAR(12) NOT NULL DEFAULT 'livekit',
+        UNIQUE KEY live_auction_state_session (session_id), KEY live_auction_state_auction (auction_id, state_version)`)(db);
+      const roundColumns: [string, string][] = [
+        ["version", "BIGINT UNSIGNED NOT NULL DEFAULT 0"],
+        ["highest_bid_id", "BIGINT UNSIGNED NULL"],
+        ["highest_amount", "DECIMAL(15,2) NULL"],
+        ["highest_user_id", "BIGINT UNSIGNED NULL"],
+        ["bid_count", "INT UNSIGNED NOT NULL DEFAULT 0"],
+        ["next_amount", "DECIMAL(15,2) NULL"],
+      ];
+      for (const [columnName, definition] of roundColumns) {
+        if (!(await hasColumn(db, "live_lot_rounds", columnName))) {
+          await db.query(`ALTER TABLE live_lot_rounds ADD COLUMN ${columnName} ${definition}`);
+        }
+      }
+      if (!(await hasColumn(db, "live_sessions", "state_version"))) {
+        await db.query("ALTER TABLE live_sessions ADD state_version BIGINT UNSIGNED NOT NULL DEFAULT 0");
+      }
+    },
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS live_auction_state");
+    },
+  },
+  {
+    // Durable idempotency for accepted and rejected bids, with the quoted figures returned to the bidder.
+    id: "0036_live_bid_requests",
+    up: table("live_bid_requests", `session_id BIGINT UNSIGNED NOT NULL, auction_id BIGINT UNSIGNED NOT NULL,
+      round_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NOT NULL, request_key VARCHAR(36) NOT NULL,
+      amount DECIMAL(15,2) NOT NULL, outcome VARCHAR(10) NOT NULL, reason VARCHAR(20) NULL,
+      highest_amount DECIMAL(15,2) NULL, next_amount DECIMAL(15,2) NULL, response_version BIGINT UNSIGNED NULL,
+      organization_id BIGINT UNSIGNED NULL,
+      UNIQUE KEY live_bid_requests_key (user_id, request_key),
+      KEY live_bid_requests_session (session_id, created_at, id),
+      KEY live_bid_requests_round (round_id, created_at, id),
+      KEY live_bid_requests_auction_user (auction_id, user_id, created_at)`),
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS live_bid_requests");
+    },
+  },
+  {
+    // Indexes and shared coordination tables for high-concurrency bidding and viewer polling.
+    id: "0037_live_indexes_and_limits",
+    up: async (db) => {
+      for (const [tableName, index, columns] of performanceIndexes) {
+        if (!(await hasIndex(db, tableName, index))) await db.query(`ALTER TABLE ${tableName} ADD INDEX ${index} (${columns})`);
+      }
+      await table("live_rate_limits", `scope VARCHAR(24) NOT NULL, subject_key VARCHAR(128) NOT NULL,
+        window_start DATETIME NOT NULL, hits INT UNSIGNED NOT NULL DEFAULT 0, organization_id BIGINT UNSIGNED NULL,
+        UNIQUE KEY live_rate_limits_scope_subject (scope, subject_key, window_start), KEY live_rate_limits_window (window_start)`)(db);
+      await table("live_metrics", `session_id BIGINT UNSIGNED NULL, metric VARCHAR(40) NOT NULL,
+        value DECIMAL(18,2) NOT NULL, details TEXT NULL, organization_id BIGINT UNSIGNED NULL,
+        KEY live_metrics_name_time (metric, created_at), KEY live_metrics_session_time (session_id, created_at)`)(db);
+    },
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS live_metrics");
+      await db.query("DROP TABLE IF EXISTS live_rate_limits");
+      for (const [tableName, index] of performanceIndexes) {
+        if (await hasIndex(db, tableName, index)) await db.query(`ALTER TABLE ${tableName} DROP INDEX ${index}`);
+      }
+    },
+  },
+  {
+    // Viewer presence heartbeats and CDN stream session audit.
+    id: "0038_live_viewer_heartbeats",
+    up: async (db) => {
+      await table("live_viewer_heartbeats", `session_id BIGINT UNSIGNED NOT NULL, user_id BIGINT UNSIGNED NOT NULL,
+        last_seen_at DATETIME NOT NULL, delivery_mode VARCHAR(12) NOT NULL DEFAULT 'livekit', organization_id BIGINT UNSIGNED NULL,
+        UNIQUE KEY live_viewer_heartbeats_session_user (session_id, user_id),
+        KEY live_viewer_heartbeats_seen (session_id, last_seen_at)`)(db);
+      await table("live_stream_sessions", `session_id BIGINT UNSIGNED NOT NULL, auction_id BIGINT UNSIGNED NOT NULL,
+        delivery_mode VARCHAR(12) NOT NULL, hls_url VARCHAR(500) NULL, started_at DATETIME NOT NULL, ended_at DATETIME NULL,
+        peak_viewers INT UNSIGNED NOT NULL DEFAULT 0, organization_id BIGINT UNSIGNED NULL,
+        KEY live_stream_sessions_session (session_id, started_at), KEY live_stream_sessions_auction (auction_id, started_at)`)(db);
+    },
+    down: async (db) => {
+      await db.query("DROP TABLE IF EXISTS live_stream_sessions");
+      await db.query("DROP TABLE IF EXISTS live_viewer_heartbeats");
+    },
+  },
+  {
+    // One amount per round, enforced by the database as the final concurrency safeguard.
+    id: "0039_live_bids_round_amount_unique",
+    up: async (db) => {
+      if (!(await hasIndex(db, "live_bids", "live_bids_round_amount"))) {
+        await db.query("ALTER TABLE live_bids ADD UNIQUE KEY live_bids_round_amount (round_id, amount)");
+      }
+    },
+    down: async (db) => {
+      if (await hasIndex(db, "live_bids", "live_bids_round_amount")) {
+        await db.query("ALTER TABLE live_bids DROP INDEX live_bids_round_amount");
       }
     },
   },

@@ -2,6 +2,7 @@ import "server-only";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 import type { LiveStatus } from "./live";
+import { announce } from "./announce";
 
 export type ManualInput = { number: string; startingPrice: number; bidIncrement: number };
 export type ManualError = "invalid" | "used" | "busy" | "failed" | null;
@@ -40,17 +41,32 @@ export async function getManualLot(sessionId: number, id: number) {
 // Only the owner can present, only a lot of this auction, and only while the session is not over.
 export async function presentLot(sessionId: number, lotId: number, userId: number) {
   const pool = getPool();
-  const [result] = await pool.execute<ResultSetHeader>(
+  const db = await pool.getConnection();
+  let result: ResultSetHeader;
+  try {
+    // Lock the session like bidding does, so a round cannot open while the lot is being changed.
+    await db.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+    await db.beginTransaction();
+    await db.execute("SELECT id FROM live_sessions WHERE id = ? FOR UPDATE", [sessionId]);
+    [result] = await db.execute<ResultSetHeader>(
     `UPDATE live_sessions s JOIN auctions a ON a.id = s.auction_id
      JOIN auction_lots l ON l.auction_id = a.id AND l.id = ? AND l.deleted_at IS NULL
-     SET s.presented_lot_id = l.id, s.presented_manual_id = NULL, s.updated_by = ?
+     SET s.presented_lot_id = l.id, s.presented_manual_id = NULL, s.state_version = s.state_version + 1, s.updated_by = ?
      WHERE s.id = ? AND a.created_by = ? AND s.deleted_at IS NULL AND a.deleted_at IS NULL
      AND s.status NOT IN ('completed','cancelled')
      AND NOT EXISTS (SELECT 1 FROM live_lot_rounds r WHERE r.session_id = s.id AND r.status = 'open' AND r.deleted_at IS NULL)`, [lotId, userId, sessionId, userId]);
+    await db.commit();
+  } catch (error) {
+    await db.rollback();
+    throw error;
+  } finally {
+    db.release();
+  }
   if (!result.affectedRows) return false;
   await pool.execute(
     "INSERT INTO live_events (session_id, lot_id, user_id, action, created_by) VALUES (?, ?, ?, 'lot_presented', ?)",
     [sessionId, lotId, userId, userId]);
+  await announce(sessionId);
   return true;
 }
 
@@ -67,6 +83,7 @@ export async function presentManual(sessionId: number, input: ManualInput, userI
     return error;
   };
   try {
+    await db.query("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
     await db.beginTransaction();
     // The same lock that bidding uses, so a round cannot open halfway through.
     const [sessions] = await db.execute<RowDataPacket[]>(
@@ -96,11 +113,12 @@ export async function presentManual(sessionId: number, input: ManualInput, userI
          VALUES (?, ?, ?, ?, ?, ?)`, [sessionId, sessions[0].auction_id, number, startingPrice, bidIncrement, userId]);
       id = made.insertId;
     }
-    await db.execute("UPDATE live_sessions SET presented_manual_id = ?, presented_lot_id = NULL, updated_by = ? WHERE id = ?",
+    await db.execute("UPDATE live_sessions SET presented_manual_id = ?, presented_lot_id = NULL, state_version = state_version + 1, updated_by = ? WHERE id = ?",
       [id, userId, sessionId]);
     await db.execute("INSERT INTO live_events (session_id, user_id, action, details, created_by) VALUES (?, ?, 'manual_presented', ?, ?)",
       [sessionId, userId, number, userId]);
     await db.commit();
+    await announce(sessionId);
     return null;
   } catch (error) {
     await db.rollback();

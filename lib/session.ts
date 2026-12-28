@@ -78,11 +78,13 @@ export async function getUser(): Promise<{ id: number; name: string } | null> {
   if (!token) return null;
   const pool = getPool();
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT u.id, u.full_name, s.id AS session_id FROM sessions s JOIN users u ON u.id = s.user_id
+    `SELECT u.id, u.full_name, s.id AS session_id, s.expires_at < UTC_TIMESTAMP() + INTERVAL 167 HOUR AS stale
+     FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.deleted_at IS NULL AND s.expires_at > UTC_TIMESTAMP()
      AND u.deleted_at IS NULL AND u.email_verified_at IS NOT NULL`, [digest(token)]);
   if (!rows.length) return null;
-  await pool.execute("UPDATE sessions SET expires_at = UTC_TIMESTAMP() + INTERVAL 7 DAY WHERE id = ?", [rows[0].session_id]);
+  // Written at most once an hour per session, so polling viewers do not write on every request.
+  if (Number(rows[0].stale)) await pool.execute("UPDATE sessions SET expires_at = UTC_TIMESTAMP() + INTERVAL 7 DAY WHERE id = ?", [rows[0].session_id]);
   return { id: Number(rows[0].id), name: String(rows[0].full_name) };
 }
 
