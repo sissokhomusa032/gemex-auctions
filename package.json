@@ -11,6 +11,8 @@
   "dependencies": {
     "@livekit/components-react": "^2.9.26",
     "@vercel/blob": "^3.0.1",
+    "hls.js": "^1.7.5",
+    "ioredis": "^6.2.0",
     "livekit-client": "^2.26.3",
     "livekit-server-sdk": "^2.21.0",
     "mysql2": "^3.27.0",
