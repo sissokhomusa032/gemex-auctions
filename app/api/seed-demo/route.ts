@@ -10,7 +10,7 @@ export const maxDuration = 60;
 
 const TOTAL = 100;
 const VIDEO_AUCTIONS = 5;
-const MAX_SIZE = { photo: 100_000, video: 1_000_000 };
+const MAX_SIZE = { photo: 100_000, video: 5_000_000 };
 const CITIES = ["Dar es Salaam", "Arusha", "Mwanza", "Dodoma", "Zanzibar", "Mbeya", "Morogoro", "Tanga", "Moshi", "Iringa"];
 const PRODUCTS: [string, string, number][] = [
   ["Toyota Land Cruiser", "car", 45000000], ["Toyota Hilux Pickup", "pickup truck", 32000000], ["Honda Motorcycle", "motorcycle", 1800000],
