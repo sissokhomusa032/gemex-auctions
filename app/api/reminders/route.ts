@@ -17,3 +17,6 @@ export async function POST(request: Request) {
     return new Response(null, { status: 500 });
   }
 }
+
+// Vercel's scheduler calls with GET and the same header.
+export const GET = POST;

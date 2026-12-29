@@ -22,6 +22,7 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, live
     { title: t.groupAuctions, items: [
       { label: t.auctions, icon: "auctions", href: `${base}/auctions` },
       { label: t.live, icon: "live", href: `${base}/live` },
+      { label: ({ sw: "Washindi", zh: "中标人" } as Record<string, string>)[lang] ?? "Winners", icon: "attendees", href: `${base}/winners` },
     ] },
     { title: t.groupInsights, items: [
       { label: t.attendees, icon: "attendees", href: `${base}/attendance` },

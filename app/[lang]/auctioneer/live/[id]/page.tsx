@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AuctioneerRoom } from "@/components/live/auctioneer-room";
+import { Ranking } from "@/components/live/ranking";
 import { getAuctioneer } from "@/lib/auctions";
 import { getDictionary } from "@/lib/i18n";
 import { getSession } from "@/lib/live";
@@ -35,6 +36,7 @@ async function Studio({ params }: { params: Promise<{ lang: string; id: string }
       <AuctioneerRoom sessionId={session.id} auctionId={auction.id} lang={lang} initial={session.status} lots={full}
         auction={{ title: auction.title, location: auction.location, description: auction.description, date: date.format(auction.startsAt), category, bannerId: auction.bannerId, published: auction.published }}
         t={d.studio} r={d.room} labels={d.lots} />
+      <Ranking auctionId={auction.id} lang={lang} />
       <Link href={`/${lang}/auctioneer/auctions`} className="nav-link mt-8 inline-block">{d.studio.back}</Link>
     </>
   );
