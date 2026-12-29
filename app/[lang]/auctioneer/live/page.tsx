@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getAuctioneer } from "@/lib/auctions";
+import { GoLive } from "@/components/auctioneer/go-live";
+import { getAuctioneer, listAuctions } from "@/lib/auctions";
 import { isLocale } from "@/lib/i18n";
 import { formatTzs } from "@/lib/money";
 import { attendance, reportSessions } from "@/lib/report";
@@ -11,9 +12,9 @@ import text from "@/locales/report.json";
 import "@/components/auctioneer/auction-table.css";
 
 const words = {
-  en: { hint: "Attendance, time on air, bids and sales for every live session.", sessions: "Live sessions", liveNow: "Live now", goLive: "Go live", open: "Open live room", view: "View insights", preview: "Preview auction", sales: "Sales" },
-  sw: { hint: "Mahudhurio, muda wa matangazo, zabuni na mauzo ya kila mnada wa moja kwa moja.", sessions: "Minada ya moja kwa moja", liveNow: "Inaendelea sasa", goLive: "Anza matangazo", open: "Fungua chumba cha mnada", view: "Angalia takwimu", preview: "Angalia mnada", sales: "Mauzo" },
-  zh: { hint: "每场直播的出席人数、直播时长、出价和成交额。", sessions: "直播场次", liveNow: "直播中", goLive: "开始直播", open: "进入直播间", view: "查看数据", preview: "预览拍卖", sales: "成交额" },
+  en: { hint: "Attendance, time on air, bids and sales for every live session.", sessions: "Live sessions", liveNow: "Live now", open: "Open live room", view: "View insights", preview: "Preview auction", sales: "Sales" },
+  sw: { hint: "Mahudhurio, muda wa matangazo, zabuni na mauzo ya kila mnada wa moja kwa moja.", sessions: "Minada ya moja kwa moja", liveNow: "Inaendelea sasa", open: "Fungua chumba cha mnada", view: "Angalia takwimu", preview: "Angalia mnada", sales: "Mauzo" },
+  zh: { hint: "每场直播的出席人数、直播时长、出价和成交额。", sessions: "直播场次", liveNow: "直播中", open: "进入直播间", view: "查看数据", preview: "预览拍卖", sales: "成交额" },
 };
 
 const duration = (seconds: number) =>
@@ -27,7 +28,7 @@ async function Insights({ params }: { params: Promise<{ lang: string }> }) {
   if (!isLocale(lang)) notFound();
   const w = words[lang], t = text[lang], a: Record<string, string> = actions[lang];
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
-  const [sessions, attended] = await Promise.all([reportSessions(user.id), attendance(user.id)]);
+  const [sessions, attended, auctions] = await Promise.all([reportSessions(user.id), attendance(user.id), listAuctions(user.id)]);
   const viewers = new Map<number, number>();
   for (const p of attended) viewers.set(p.sessionId, (viewers.get(p.sessionId) ?? 0) + 1);
   const onAir = sessions.find((s) => s.status === "live" || s.status === "paused");
@@ -36,12 +37,10 @@ async function Insights({ params }: { params: Promise<{ lang: string }> }) {
 
   return (
     <div className="erp-page">
-      <div className="erp-head">
-        {/* While a broadcast is on air, there is nothing new to start. */}
-        {onAir
-          ? <Link href={`/${lang}/auctioneer/live/${onAir.id}`} className="erp-btn is-primary">{w.open}</Link>
-          : <Link href={`/${lang}/auctioneer/auctions`} className="erp-btn is-primary">{w.goLive}</Link>}
-      </div>
+      {/* While a broadcast is on air, there is nothing new to start. */}
+      {onAir
+        ? <div className="erp-head"><Link href={`/${lang}/auctioneer/live/${onAir.id}`} className="erp-btn is-primary">{w.open}</Link></div>
+        : <GoLive lang={lang} options={auctions.map((x) => ({ id: x.id, label: `${x.title} · ${date.format(x.startsAt)}`, published: x.published, closed: Boolean(x.closed) }))} />}
       <p className="text-sm text-muted">{w.hint}</p>
 
       <div className="erp-cards">
