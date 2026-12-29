@@ -3,7 +3,7 @@ import { put } from "@vercel/blob";
 import type { RowDataPacket } from "mysql2/promise";
 import { getAuctioneer, storeAuction } from "@/lib/auctions";
 import { getPool } from "@/lib/db";
-import { DEMO_PHOTO, demoPhotoUrl } from "@/lib/demo-media";
+import { AGENT, commons, DEMO_PHOTO } from "@/lib/demo-media";
 import { listCategories, storeLot } from "@/lib/lots";
 
 export const maxDuration = 60;
@@ -24,39 +24,38 @@ const PRODUCTS: [string, string, number][] = [
 // Demo Auction 001 to 005 also need one video per lot.
 const FIRST_WITHOUT_VIDEO = `Demo Auction ${String(VIDEO_AUCTIONS + 1).padStart(3, "0")}`;
 const INCOMPLETE = `EXISTS (SELECT 1 FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL
-  AND ((SELECT COUNT(*) FROM media m WHERE m.lot_id = l.id AND m.mime = 'image/jpeg' AND m.deleted_at IS NULL) < 3
+  AND ((SELECT COUNT(*) FROM media m WHERE m.lot_id = l.id AND m.mime LIKE 'image/%' AND m.deleted_at IS NULL) < 3
     OR (a.title < '${FIRST_WITHOUT_VIDEO}'
-      AND NOT EXISTS (SELECT 1 FROM media v WHERE v.lot_id = l.id AND v.mime = 'video/mp4' AND v.deleted_at IS NULL))))`;
+      AND NOT EXISTS (SELECT 1 FROM media v WHERE v.lot_id = l.id AND v.mime LIKE 'video/%' AND v.deleted_at IS NULL))))`;
 const DEMO = "a.created_by = ? AND a.title LIKE 'Demo Auction %' AND a.deleted_at IS NULL";
 
 type Kind = "photo" | "video";
 type Found = { name: string; url: string };
-type Item = { id: number; duration?: number; src?: { original: string }; video_files?: { file_type: string; width: number | null; link: string }[] };
-
 async function search(kind: Kind, query: string, number: number): Promise<Found[]> {
-  const path = kind === "photo" ? "v1/search" : "videos/search";
-  const response = await fetch(`https://api.pexels.com/${path}?query=${encodeURIComponent(query)}&per_page=80&page=${number}`,
-    { headers: { Authorization: String(process.env.PEXELS_API_KEY) }, next: { revalidate: 86400 } });
-  if (!response.ok) throw new Error(response.status === 429 ? "Pexels hourly limit reached. Try again in an hour." : `Pexels error ${response.status}`);
-  const data = (await response.json()) as { photos?: Item[]; videos?: Item[] };
-  // Short videos first: they are the ones most likely to fit the size limit.
-  const items = ((kind === "photo" ? data.photos : data.videos) ?? []).sort((x, y) => (x.duration ?? 0) - (y.duration ?? 0));
-  return items.flatMap((item) => {
-    const id = String(item.id).padStart(12, "0");
+  const pages = await commons({
+    generator: "search", gsrnamespace: "6", gsrlimit: "50", gsroffset: String((number - 1) * 50),
+    gsrsearch: `${query} filetype:${kind === "photo" ? "bitmap" : "video"}`,
+    ...(kind === "photo"
+      ? { prop: "imageinfo", iiprop: "url|mime|size", iiurlwidth: "500" }
+      : { prop: "videoinfo", viprop: "derivatives" }),
+  });
+  return pages.flatMap((page) => {
+    const id = String(page.pageid).padStart(12, "0");
     if (kind === "photo") {
-      // Only photos with the standard address can be rebuilt from the id.
-      const name = `${DEMO_PHOTO}${id}.jpg`;
-      const standard = item.src?.original === `https://images.pexels.com/photos/${item.id}/pexels-photo-${item.id}.jpeg`;
-      return standard ? [{ name, url: demoPhotoUrl(name)! }] : [];
+      const info = page.imageinfo?.[0];
+      return info?.mime === "image/jpeg" && info.width >= 500 && info.thumburl
+        ? [{ name: `${DEMO_PHOTO}${id}.jpg`, url: info.thumburl }] : [];
     }
-    const url = item.video_files?.filter((f) => f.file_type === "video/mp4" && (f.width ?? 0) >= 240).sort((x, y) => (x.width ?? 0) - (y.width ?? 0))[0]?.link;
-    return url ? [{ name: `de200000-0000-4000-8000-${id}.mp4`, url }] : [];
+    // The smallest WebM version of the video.
+    const url = page.videoinfo?.[0]?.derivatives?.filter((d) => d.type.startsWith("video/webm") && (d.height ?? 0) >= 144)
+      .sort((x, y) => (x.height ?? 0) - (y.height ?? 0))[0]?.src;
+    return url ? [{ name: `de400000-0000-4000-8000-${id}.webm`, url }] : [];
   });
 }
 
 // Returns null when the file is over the limit, without reading it all when the size is announced.
 async function download(url: string, limit: number) {
-  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+  const response = await fetch(url, { headers: { "User-Agent": AGENT }, cache: "no-store", signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`Download failed (${response.status})`);
   if (Number(response.headers.get("content-length")) > limit) {
     await response.body?.cancel();
@@ -77,7 +76,7 @@ async function attach(kind: Kind, queries: string[], used: Set<string>, auctionI
         used.add(found.name);
         const file = await download(found.url, MAX_SIZE[kind]);
         if (!file) continue;
-        const mime = kind === "video" ? "video/mp4" : "image/jpeg";
+        const mime = kind === "video" ? "video/webm" : "image/jpeg";
         if (kind === "video") await put(found.name, file, { access: "public", contentType: mime, addRandomSuffix: false, allowOverwrite: true });
         await getPool().execute(
           "INSERT INTO media (auction_id, lot_id, kind, position, file_name, mime, size, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -127,6 +126,8 @@ async function createAuction(userId: number) {
 
 async function fill(auctionId: number, userId: number) {
   const pool = getPool();
+  // Stop before the 60 second limit; the next request carries on from here.
+  const deadline = Date.now() + 35000;
   const [names] = await pool.execute<RowDataPacket[]>("SELECT file_name FROM media WHERE file_name LIKE 'de%'");
   const used = new Set(names.map((r) => String(r.file_name)));
   const [banner] = await pool.execute<RowDataPacket[]>(
@@ -136,16 +137,18 @@ async function fill(auctionId: number, userId: number) {
   const withVideo = String(auction[0].title) < FIRST_WITHOUT_VIDEO;
   const [lots] = await pool.execute<RowDataPacket[]>(
     "SELECT id, name FROM auction_lots WHERE auction_id = ? AND deleted_at IS NULL ORDER BY id", [auctionId]);
-  for (let start = 0; start < lots.length; start += 5) {
-    await Promise.all(lots.slice(start, start + 5).map(async (lot) => {
+  // Two lots at a time, which is the download limit Wikimedia asks for.
+  for (let start = 0; start < lots.length; start += 2) {
+    if (Date.now() > deadline) return;
+    await Promise.all(lots.slice(start, start + 2).map(async (lot) => {
       const query = PRODUCTS.find(([name]) => name === lot.name)?.[1] ?? "product";
       const [media] = await pool.execute<RowDataPacket[]>(
         "SELECT mime FROM media WHERE lot_id = ? AND deleted_at IS NULL", [lot.id]);
       let position = media.length;
-      for (let photos = media.filter((m) => m.mime === "image/jpeg").length; photos < 3; photos++) {
+      for (let photos = media.filter((m) => String(m.mime).startsWith("image/")).length; photos < 3; photos++) {
         await attach("photo", [query, "product"], used, auctionId, Number(lot.id), ++position, userId);
       }
-      if (withVideo && !media.some((m) => m.mime === "video/mp4")) {
+      if (withVideo && !media.some((m) => String(m.mime).startsWith("video/"))) {
         // Small videos are scarce, so general subjects are the fallback.
         await attach("video", [query, "product", "business", "market"], used, auctionId, Number(lot.id), ++position, userId);
       }
@@ -171,16 +174,15 @@ export async function POST() {
   const user = await getAuctioneer();
   if (!user) return new Response("Sign in as the auctioneer first.", { status: 403 });
   const before = await progress(user.id);
-  if (!process.env.PEXELS_API_KEY) return page(before, "Add PEXELS_API_KEY in Vercel, then redeploy.", false);
   try {
     const unfinished = await findIncomplete(user.id);
     if (unfinished === null && before >= TOTAL) return page(before, "Finished.", false);
     await fill(unfinished ?? await createAuction(user.id), user.id);
   } catch (error) {
     console.error("Seeder failed:", error);
-    const reason = error instanceof Error && /^(Pexels|No unused|Download)/.test(error.message) ? error.message : "This step did not finish.";
+    const reason = error instanceof Error && /^(Wikimedia|No unused|Download)/.test(error.message) ? error.message : "This step did not finish.";
     return page(before, `${reason.replace(/"/g, "")} Press the button to continue.`, false);
   }
   const done = await progress(user.id);
-  return page(done, done < TOTAL ? "Creating the next one..." : "Finished.", true);
+  return page(done, done < TOTAL ? "Working on the next step..." : "Finished.", true);
 }

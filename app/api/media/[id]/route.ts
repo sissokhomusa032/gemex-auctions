@@ -12,8 +12,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/media
   // Drafts are visible to their owner only.
   if (!media || (!media.published && (await getAuctioneer())?.id !== media.ownerId)) return new Response(null, { status: 404 });
 
-  const demo = demoPhotoUrl(media.name);
-  if (demo) return Response.redirect(demo, 302);
+  const demo = await demoPhotoUrl(media.name);
+  if (demo) return new Response(null, { status: 302, headers: { Location: demo, "Cache-Control": "private, max-age=86400" } });
 
   let start = 0;
   let end = media.size - 1;
