@@ -2,24 +2,30 @@ import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 
-// One row per person per live session. LiveKit join and leave times come first. A signed-in viewer without them
-// (large-audience video, or a missed LiveKit message) is counted from the page's heartbeat while the session was on.
+// One row per person per live session. Any record of them counts: a LiveKit visit, a page heartbeat, a join or a bid.
+// Time comes from LiveKit visits when there are any, otherwise from the first to the last record.
 export async function attendance(userId: number) {
   const [rows] = await getPool().execute<RowDataPacket[]>(
     `SELECT p.session_id, p.user_id, u.full_name, a.title, s.started_at, MIN(p.joined) AS joined, MAX(p.seen) AS seen,
-       SUM(GREATEST(0, TIMESTAMPDIFF(SECOND, p.joined, p.seen))) AS seconds
+       COALESCE(SUM(p.timed), GREATEST(0, TIMESTAMPDIFF(SECOND, MIN(p.joined), MAX(p.seen)))) AS seconds
      FROM (
-       SELECT v.session_id, v.user_id, v.joined_at AS joined, COALESCE(v.left_at, s.ended_at, UTC_TIMESTAMP()) AS seen
+       SELECT v.session_id, v.user_id, v.joined_at AS joined, COALESCE(v.left_at, s.ended_at, UTC_TIMESTAMP()) AS seen,
+         GREATEST(0, TIMESTAMPDIFF(SECOND, v.joined_at, COALESCE(v.left_at, s.ended_at, UTC_TIMESTAMP()))) AS timed
        FROM live_visits v JOIN live_sessions s ON s.id = v.session_id WHERE v.role = 'viewer' AND v.deleted_at IS NULL
        UNION ALL
-       SELECT h.session_id, h.user_id, GREATEST(h.created_at, s.started_at), LEAST(h.last_seen_at, COALESCE(s.ended_at, h.last_seen_at))
+       SELECT h.session_id, h.user_id, GREATEST(h.created_at, s.started_at), LEAST(h.last_seen_at, COALESCE(s.ended_at, h.last_seen_at)), NULL
        FROM live_viewer_heartbeats h JOIN live_sessions s ON s.id = h.session_id
        WHERE h.deleted_at IS NULL AND h.last_seen_at >= s.started_at AND h.created_at <= COALESCE(s.ended_at, UTC_TIMESTAMP())
-         AND NOT EXISTS (SELECT 1 FROM live_visits v WHERE v.session_id = h.session_id AND v.user_id = h.user_id
-           AND v.role = 'viewer' AND v.deleted_at IS NULL)
+       UNION ALL
+       SELECT j.session_id, j.user_id, GREATEST(j.joined_at, s.started_at), GREATEST(j.joined_at, s.started_at), NULL
+       FROM live_participants j JOIN live_sessions s ON s.id = j.session_id
+       WHERE j.deleted_at IS NULL AND j.joined_at <= COALESCE(s.ended_at, UTC_TIMESTAMP())
+       UNION ALL
+       SELECT r.session_id, b.user_id, b.created_at, b.created_at, NULL
+       FROM live_bids b JOIN live_lot_rounds r ON r.id = b.round_id WHERE b.deleted_at IS NULL AND r.deleted_at IS NULL
      ) p
      JOIN live_sessions s ON s.id = p.session_id JOIN auctions a ON a.id = s.auction_id JOIN users u ON u.id = p.user_id
-     WHERE a.created_by = ? AND p.user_id <> a.created_by AND s.deleted_at IS NULL AND a.deleted_at IS NULL
+     WHERE a.created_by = ? AND p.user_id <> a.created_by AND s.started_at IS NOT NULL AND s.deleted_at IS NULL AND a.deleted_at IS NULL
      GROUP BY p.session_id, p.user_id, u.full_name, a.title, s.started_at
      ORDER BY p.session_id DESC, joined`, [userId]);
   return rows.map((r) => ({

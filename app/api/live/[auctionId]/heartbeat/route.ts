@@ -1,6 +1,5 @@
-import { getPool } from "@/lib/db";
 import { checkRateLimit, rateLimitHeaders } from "@/lib/rate-limit";
-import { access } from "@/lib/room";
+import { access, markPresent } from "@/lib/room";
 import { getUser } from "@/lib/session";
 
 // Batched attendance: one cheap upsert per viewer every ~10 seconds, instead of a DB write
@@ -19,11 +18,6 @@ export async function POST(request: Request, { params }: RouteContext<"/api/live
   if (!Number.isSafeInteger(sessionId) || sessionId <= 0) return new Response(null, { status: 400 });
   const allowed = await access(sessionId, user.id);
   if (!allowed || allowed.auctionId !== Number(auctionId) || allowed.blocked) return new Response(null, { status: 404 });
-  await getPool().execute(
-    `INSERT INTO live_viewer_heartbeats (session_id, user_id, last_seen_at, delivery_mode, created_by)
-     VALUES (?, ?, UTC_TIMESTAMP(), ?, ?)
-     ON DUPLICATE KEY UPDATE last_seen_at = UTC_TIMESTAMP(), delivery_mode = VALUES(delivery_mode), updated_by = VALUES(created_by)`,
-    [sessionId, user.id, mode, user.id],
-  );
+  await markPresent(sessionId, user.id, mode);
   return Response.json({ ok: true });
 }

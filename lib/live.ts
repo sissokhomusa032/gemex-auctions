@@ -22,10 +22,11 @@ export async function getSession(id: number, userId: number) {
   return rows[0] ? { id: Number(rows[0].id), status: rows[0].status as LiveStatus, room: String(rows[0].room_name), title: String(rows[0].title), location: String(rows[0].location) } : null;
 }
 
+// The broadcast this auctioneer has on air right now, if any.
 export async function activeSessionId(userId: number) {
   const [rows] = await getPool().execute<RowDataPacket[]>(
     `SELECT s.id FROM live_sessions s JOIN auctions a ON a.id = s.auction_id
-     WHERE a.created_by = ? AND s.active_auction_id IS NOT NULL ORDER BY s.status = 'live' DESC, s.id DESC LIMIT 1`, [userId]);
+     WHERE a.created_by = ? AND s.status = 'live' AND s.deleted_at IS NULL AND a.deleted_at IS NULL ORDER BY s.id DESC LIMIT 1`, [userId]);
   return rows[0] ? Number(rows[0].id) : null;
 }
 

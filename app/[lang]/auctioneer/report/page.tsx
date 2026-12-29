@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { AuctionPicker } from "@/components/auctioneer/auction-picker";
 import { Bars, Panel } from "@/components/auctioneer/widgets";
-import { getAuctioneer } from "@/lib/auctions";
+import { getAuctioneer, listAuctions } from "@/lib/auctions";
 import { isLocale } from "@/lib/i18n";
 import { formatTzs, fromCents, toCents } from "@/lib/money";
 import { attendance, auctionItems, reportSessions } from "@/lib/report";
@@ -26,13 +27,13 @@ async function Analytics({ params, searchParams }: Props) {
   if (!isLocale(lang)) notFound();
   const w = words[lang], t = text[lang], a: Record<string, string> = actions[lang];
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
-  const [all, attended] = await Promise.all([reportSessions(user.id), attendance(user.id)]);
-  if (!all.length) return <p className="text-muted">{a.none}</p>;
+  const [all, attended, owned] = await Promise.all([reportSessions(user.id), attendance(user.id), listAuctions(user.id)]);
+  if (!owned.length) return <p className="text-muted">{a.none}</p>;
 
-  // Only the owner's auctions that have had a live session can be chosen. The newest is shown first.
-  const auctions = new Map(all.map((s) => [s.auctionId, s.title]));
+  // Only the owner's auctions can be chosen. The one with the newest live session is shown first.
+  const auctions = new Map(owned.map((x) => [x.id, x.title]));
   const asked = Number((await searchParams).auction);
-  const id = auctions.has(asked) ? asked : all[0].auctionId;
+  const id = auctions.has(asked) ? asked : all.find((s) => auctions.has(s.auctionId))?.auctionId ?? owned[0].id;
   const sessions = all.filter((s) => s.auctionId === id);
   const items = await auctionItems(id);
   const people = (session: number) => attended.filter((p) => p.sessionId === session).length;
@@ -48,14 +49,8 @@ async function Analytics({ params, searchParams }: Props) {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-4">
-      <nav aria-label={w.choose} className="flex gap-2 overflow-x-auto pb-1">
-        {[...auctions].map(([key, title]) => (
-          <Link key={key} href={`/${lang}/auctioneer/report?auction=${key}`} aria-current={key === id ? "page" : undefined}
-            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${key === id ? "border-primary bg-primary-strong text-on-primary" : "border-border bg-background"}`}>
-            {title} · {all.filter((s) => s.auctionId === key).length}
-          </Link>
-        ))}
-      </nav>
+      <AuctionPicker base={`/${lang}/auctioneer/report`} label={w.choose} value={id}
+        options={owned.map((x) => ({ id: x.id, label: `${x.title} (${w.sessions}: ${all.filter((s) => s.auctionId === x.id).length})` }))} />
       <h1 className="break-words font-display text-2xl">{auctions.get(id)}</h1>
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

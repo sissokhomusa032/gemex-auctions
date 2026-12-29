@@ -11,7 +11,7 @@ import { liveSession } from "@/lib/live";
 import { listLots } from "@/lib/lots";
 import { listAuctionMedia } from "@/lib/media";
 import { getPublic } from "@/lib/public";
-import { auctionCategory } from "@/lib/room";
+import { auctionCategory, markPresent } from "@/lib/room";
 import { getUser } from "@/lib/session";
 
 async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">["params"] }) {
@@ -24,6 +24,8 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
   const broadcast = await liveSession(auction.id);
   // The auctioneer previewing this page must not be counted as a viewer.
   const autoJoin = user ? !(await isAuctioneer(user.id)) : false;
+  // A signed-in visit during a broadcast is attendance, even if they never press anything.
+  if (user && broadcast && autoJoin) await markPresent(broadcast.id, user.id).catch(() => {});
 
   const d = getDictionary(lang);
   const t = d.public;

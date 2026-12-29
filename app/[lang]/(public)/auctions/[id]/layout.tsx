@@ -4,6 +4,7 @@ import { DashboardShell } from "@/components/auctioneer/shell";
 import { getAuction, getAuctioneer } from "@/lib/auctions";
 import { countStartingSoon } from "@/lib/dashboard";
 import { getDictionary } from "@/lib/i18n";
+import { activeSessionId } from "@/lib/live";
 
 // The auctioneer sees their own auction (and its lots) inside the dashboard.
 // Everyone else sees the normal public page.
@@ -17,7 +18,7 @@ async function Frame({ params, children }: { params: Promise<{ lang: string; id:
   return (
     // data-in-dashboard hides the public header and footer (see globals.css).
     <div data-in-dashboard>
-      <DashboardShell lang={lang} name={user.name} alerts={await countStartingSoon(user.id)} t={d.dashboard} logoutLabel={d.common.logout} brand={d.common.brand}>
+      <DashboardShell lang={lang} name={user.name} alerts={await countStartingSoon(user.id)} t={d.dashboard} logoutLabel={d.common.logout} brand={d.common.brand} liveId={await activeSessionId(user.id)}>
         {children}
       </DashboardShell>
     </div>

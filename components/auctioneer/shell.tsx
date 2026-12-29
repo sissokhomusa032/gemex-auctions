@@ -8,9 +8,9 @@ import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { Icon, type IconName } from "@/components/ui/icons";
 import type { Dictionary } from "@/lib/i18n";
 
-type Props = { lang: string; name: string; alerts: number; t: Dictionary["dashboard"]; logoutLabel: string; brand: string; children: React.ReactNode };
+type Props = { lang: string; name: string; alerts: number; t: Dictionary["dashboard"]; logoutLabel: string; brand: string; liveId: number | null; children: React.ReactNode };
 
-export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, children }: Props) {
+export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, liveId, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -75,7 +75,17 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, chil
           <button type="button" aria-label={t.collapse} className="rounded-lg border border-border px-3 py-1.5"
             onClick={() => (window.matchMedia("(min-width: 64rem)").matches ? setCollapsed(!collapsed) : setOpen(true))}><Icon name="menu" /></button>
           <p className="min-w-0 truncate font-display text-xl">{current}</p>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            {/* A wave from the centre: a broadcast is on air. */}
+            {liveId && (
+              <Link href={`${base}/live/${liveId}`} title={t.live} aria-label={t.live} className="flex items-center gap-2 text-xs font-bold text-danger">
+                <span className="relative grid size-6 place-content-center">
+                  <span className="absolute inset-0 animate-ping rounded-full bg-danger opacity-40 motion-reduce:animate-none" />
+                  <span className="relative size-3 rounded-full bg-danger" />
+                </span>
+                LIVE
+              </Link>
+            )}
             <LanguageSwitcher current={lang} label="Language" />
           </div>
           <span className="relative text-muted" role="img" title={`${t.soonAlert}: ${alerts}`} aria-label={`${t.soonAlert}: ${alerts}`}>

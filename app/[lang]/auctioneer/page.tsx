@@ -12,9 +12,9 @@ import actions from "@/locales/report-actions.json";
 import text from "@/locales/report.json";
 
 const words = {
-  en: { onAir: "You are live now", back: "Open live room", next: "Your next auction", none: "No upcoming auction. Create one to get started.", results: "Your results so far", sales: "Confirmed sales", sessions: "Live sessions", recent: "Latest live sessions", people: "Attendance per session", bids: "Bids per session", view: "View results", all: "See all analytics" },
-  sw: { onAir: "Uko mubashara sasa", back: "Fungua chumba cha mnada", next: "Mnada wako unaofuata", none: "Hakuna mnada ujao. Unda mmoja ili uanze.", results: "Matokeo yako hadi sasa", sales: "Mauzo yaliyothibitishwa", sessions: "Minada ya moja kwa moja", recent: "Minada ya karibuni ya moja kwa moja", people: "Mahudhurio kwa kikao", bids: "Zabuni kwa kikao", view: "Angalia matokeo", all: "Angalia takwimu zote" },
-  zh: { onAir: "您正在直播", back: "进入直播间", next: "下一场拍卖", none: "暂无即将举行的拍卖。创建一场即可开始。", results: "累计成绩", sales: "已确认成交额", sessions: "直播场次", recent: "最近的直播", people: "各场出席人数", bids: "各场出价次数", view: "查看结果", all: "查看全部数据" },
+  en: { results: "Your results so far", sales: "Confirmed sales", sessions: "Live sessions", recent: "Latest live sessions", people: "Attendance per session", bids: "Bids per session", view: "View results", all: "See all analytics" },
+  sw: { results: "Matokeo yako hadi sasa", sales: "Mauzo yaliyothibitishwa", sessions: "Minada ya moja kwa moja", recent: "Minada ya karibuni ya moja kwa moja", people: "Mahudhurio kwa kikao", bids: "Zabuni kwa kikao", view: "Angalia matokeo", all: "Angalia takwimu zote" },
+  zh: { results: "累计成绩", sales: "已确认成交额", sessions: "直播场次", recent: "最近的直播", people: "各场出席人数", bids: "各场出价次数", view: "查看结果", all: "查看全部数据" },
 };
 
 async function Overview({ params }: { params: PageProps<"/[lang]/auctioneer">["params"] }) {
@@ -28,8 +28,6 @@ async function Overview({ params }: { params: PageProps<"/[lang]/auctioneer">["p
   const d = getDictionary(lang);
   const t = d.dashboard, r = text[lang], w = words[lang], a: Record<string, string> = actions[lang];
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
-  const onAir = sessions.find((s) => s.status === "live" || s.status === "paused");
-  const next = data.schedule[0];
   const people = (id: number) => attended.filter((p) => p.sessionId === id).length;
   const sales = fromCents(sessions.reduce((sum, s) => sum + toCents(s.sales), BigInt(0)));
   // Only sessions that really started have results.
@@ -47,23 +45,6 @@ async function Overview({ params }: { params: PageProps<"/[lang]/auctioneer">["p
 
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
-      {/* The one thing to act on now: the running session, otherwise the next auction. */}
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-inverse p-6 text-on-inverse">
-        <div className="min-w-0">
-          <p className="text-sm font-bold uppercase tracking-wider opacity-70">{onAir ? w.onAir : w.next}</p>
-          <h1 className="mt-1 break-words font-display text-2xl">{onAir?.title ?? next?.title ?? w.none}</h1>
-          {!onAir && next && <p className="mt-1 text-sm opacity-80">{date.format(next.startsAt)}</p>}
-        </div>
-        <div className="flex flex-wrap gap-3">
-          {(onAir || next) && (
-            <Link href={onAir ? `/${lang}/auctioneer/live/${onAir.id}` : `/${lang}/auctioneer/${next.id}`} className="btn">
-              {onAir ? w.back : d.table.manage}
-            </Link>
-          )}
-          <Link href={`/${lang}/auctioneer/auctions?new=1`} className="rounded-lg border border-on-inverse/30 px-6 py-3 font-semibold">{d.auctioneer.create}</Link>
-        </div>
-      </section>
-
       <section className="grid gap-3">
         <h2 className="font-display text-lg">{w.results}</h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">

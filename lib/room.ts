@@ -64,6 +64,18 @@ export async function leaveParticipant(sessionId: number, userId: number) {
     [userId, sessionId, userId]);
 }
 
+// Records that a signed-in viewer is on the page. The first time is kept in created_at.
+export const markPresent = (sessionId: number, userId: number, mode: "livekit" | "hls" = "livekit") => run(
+  `INSERT INTO live_viewer_heartbeats (session_id, user_id, last_seen_at, delivery_mode, created_by)
+   VALUES (?, ?, UTC_TIMESTAMP(), ?, ?)
+   ON DUPLICATE KEY UPDATE last_seen_at = UTC_TIMESTAMP(), delivery_mode = VALUES(delivery_mode), updated_by = VALUES(created_by)`,
+  [sessionId, userId, mode, userId]);
+
+// Takes them off the live viewer count without erasing that they attended.
+const markGone = (sessionId: number, userId: number) => run(
+  "UPDATE live_viewer_heartbeats SET last_seen_at = UTC_TIMESTAMP() - INTERVAL 21 SECOND WHERE session_id = ? AND user_id = ?",
+  [sessionId, userId]).catch(() => {});
+
 export async function roomState(sessionId: number, a: Access, lang: string, version = 0) {
   // Everyone shares one copy of the room. Only moderators load the list of people.
   const [common, participants] = await Promise.all([
@@ -143,7 +155,7 @@ export async function command(sessionId: number, userId: number, c: RoomCommand)
   if (!a || a.blocked) return false;
   if (c.type === "leave") {
     await leaveParticipant(sessionId, userId);
-    await run("DELETE FROM live_viewer_heartbeats WHERE session_id = ? AND user_id = ?", [sessionId, userId]).catch(() => {});
+    await markGone(sessionId, userId);
     return true;
   }
   if (a.status === "completed" || a.status === "cancelled" || !a.canModerate) return false;
@@ -157,7 +169,7 @@ export async function command(sessionId: number, userId: number, c: RoomCommand)
   }
   await run("UPDATE live_participants SET blocked_at = UTC_TIMESTAMP(), left_at = UTC_TIMESTAMP(), updated_by = ? WHERE session_id = ? AND user_id = ?",
     [userId, sessionId, c.userId]);
-  await run("DELETE FROM live_viewer_heartbeats WHERE session_id = ? AND user_id = ?", [sessionId, c.userId]).catch(() => {});
+  await markGone(sessionId, c.userId);
   const config = livekitConfig();
   if (config) {
     const rooms = new RoomServiceClient(config.url.replace(/^ws/, "http"), config.apiKey, config.apiSecret);
