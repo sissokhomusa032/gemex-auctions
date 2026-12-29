@@ -2,6 +2,7 @@ import "server-only";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 import { getUser } from "./session";
+import { isAdmin } from "./admin";
 
 export type Auction = {
   id: number; title: string; description: string; location: string; startsAt: Date; published: boolean; bannerId: number | null; closed?: boolean;
@@ -17,6 +18,8 @@ export async function isAuctioneer(userId: number) {
 export async function getAuctioneer() {
   const user = await getUser();
   if (!user) return null;
+  // Admins can do everything auctioneers can.
+  if (await isAdmin(user.id)) return user;
   return (await isAuctioneer(user.id)) ? user : null;
 }
 

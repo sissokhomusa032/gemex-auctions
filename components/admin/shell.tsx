@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { logout } from "@/app/[lang]/(auth)/login/actions";
 import { Icon, type IconName } from "@/components/ui/icons";
@@ -12,6 +13,23 @@ const items: { id: string; label: string; icon: IconName }[] = [
   { id: "create", label: "Create auction", icon: "auctions" },
   { id: "rooms", label: "Auction rooms", icon: "live" },
   { id: "winners", label: "Winners", icon: "analytics" },
+];
+
+// The auctioneer pages, grouped as in the auctioneer sidebar. Admins can open all of them.
+const groups: { title: string; links: { label: string; icon: IconName; path: string }[] }[] = [
+  { title: "Auctions", links: [
+    { label: "My auctions", icon: "auctions", path: "auctions" },
+    { label: "Go live", icon: "live", path: "live" },
+    { label: "My winners", icon: "attendees", path: "winners" },
+  ] },
+  { title: "Insights", links: [
+    { label: "Attendees", icon: "attendees", path: "attendance" },
+    { label: "Analytics", icon: "analytics", path: "report" },
+  ] },
+  { title: "Account", links: [
+    { label: "Notifications", icon: "notifications", path: "soon/notifications" },
+    { label: "Settings", icon: "settings", path: "account" },
+  ] },
 ];
 
 export function AdminShell({ lang, name, children }: { lang: string; name: string; children: React.ReactNode }) {
@@ -36,12 +54,27 @@ export function AdminShell({ lang, name, children }: { lang: string; name: strin
           <p className="truncate text-sm opacity-75">{name}</p>
         </div>
         <nav className="grid gap-1 py-3">
+          <p className={`px-3 pb-1 text-xs font-bold uppercase tracking-wider opacity-60 ${collapsed ? "lg:sr-only" : ""}`}>Administration</p>
           {items.map((i) => (
             <a key={i.id} href={`#${i.id}`} title={i.label} onClick={() => setOpen(false)} aria-current={section === i.id ? "location" : undefined}
               className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${section === i.id ? "bg-background text-primary-strong shadow-sm" : "hover:bg-on-inverse/10"}`}>
               <span className="grid w-6 shrink-0 place-content-center"><Icon name={i.icon} /></span>
               <span className={collapsed ? "lg:sr-only" : ""}>{i.label}</span>
             </a>
+          ))}
+        </nav>
+        <nav>
+          {groups.map((group) => (
+            <div key={group.title} className="grid gap-1 border-t border-on-inverse/15 py-3">
+              <p className={`px-3 pb-1 text-xs font-bold uppercase tracking-wider opacity-60 ${collapsed ? "lg:sr-only" : ""}`}>{group.title}</p>
+              {group.links.map((i) => (
+                <Link key={i.path} href={`/${lang}/auctioneer/${i.path}`} title={i.label} onClick={() => setOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition hover:bg-on-inverse/10">
+                  <span className="grid w-6 shrink-0 place-content-center"><Icon name={i.icon} /></span>
+                  <span className={collapsed ? "lg:sr-only" : ""}>{i.label}</span>
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
       </aside>

@@ -8,9 +8,9 @@ import { LanguageSwitcher } from "@/components/layout/language-switcher";
 import { Icon, type IconName } from "@/components/ui/icons";
 import type { Dictionary } from "@/lib/i18n";
 
-type Props = { lang: string; name: string; alerts: number; t: Dictionary["dashboard"]; logoutLabel: string; brand: string; liveId: number | null; children: React.ReactNode };
+type Props = { lang: string; name: string; alerts: number; t: Dictionary["dashboard"]; logoutLabel: string; brand: string; liveId: number | null; admin?: boolean; children: React.ReactNode };
 
-export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, liveId, children }: Props) {
+export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, liveId, admin, children }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -33,6 +33,15 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, live
       { label: t.settings, icon: "settings", href: `${base}/account` },
     ] },
   ];
+  // Admins also get their own menu group, after Main.
+  const adminBase = `/${lang}/admin`;
+  if (admin) groups.splice(1, 0, { title: "Administration", items: [
+    { label: "Admin dashboard", icon: "home", href: adminBase },
+    { label: "Auctioneers", icon: "attendees", href: `${adminBase}#auctioneers` },
+    { label: "Create auction room", icon: "auctions", href: `${adminBase}#create` },
+    { label: "All auction rooms", icon: "live", href: `${adminBase}#rooms` },
+    { label: "All winners", icon: "analytics", href: `${adminBase}#winners` },
+  ] });
   const items = groups.flatMap((g) => g.items);
   // Any page without its own menu item (such as editing an auction) belongs to My Auctions.
   // A single report belongs to the analytics item.
