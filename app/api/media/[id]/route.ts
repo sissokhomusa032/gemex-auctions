@@ -2,6 +2,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
 import { get } from "@vercel/blob";
 import { getAuctioneer } from "@/lib/auctions";
+import { demoPhotoUrl } from "@/lib/demo-media";
 import { findMedia } from "@/lib/media";
 
 // Changes to media go through server actions; this route only serves files.
@@ -10,6 +11,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/media
   const media = /^\d+$/.test(id) ? await findMedia(Number(id)) : null;
   // Drafts are visible to their owner only.
   if (!media || (!media.published && (await getAuctioneer())?.id !== media.ownerId)) return new Response(null, { status: 404 });
+
+  const demo = demoPhotoUrl(media.name);
+  if (demo) return Response.redirect(demo, 302);
 
   let start = 0;
   let end = media.size - 1;

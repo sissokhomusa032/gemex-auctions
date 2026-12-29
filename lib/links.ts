@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-type Kind = "win" | "unsub" | "invite";
+type Kind = "win" | "unsub" | "invite" | "news";
 
 const sign = (kind: Kind, id: number, extra: string) => {
   const key = Buffer.from(process.env.DATA_KEY ?? "", "base64");

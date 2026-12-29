@@ -16,7 +16,7 @@ async function Auctions({ lang }: { lang: string }) {
   const date = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Dar_es_Salaam" });
   const rows = (await listAuctions(user.id)).map((a) => ({
     id: a.id, title: a.title, description: a.description, location: a.location,
-    date: date.format(a.startsAt), published: a.published, lots: a.lots, bannerId: a.bannerId,
+    date: date.format(a.startsAt), published: a.published, lots: a.lots, bannerId: a.bannerId, closed: a.closed,
   }));
 
   // The dashboard header already shows the page name.

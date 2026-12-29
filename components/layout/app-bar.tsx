@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AccountNav } from "./account-nav";
-import { Gem } from "@/components/ui/gem";
 
 type Props = {
   lang: string;
@@ -22,9 +21,9 @@ export function AppBar({ lang, t, children }: Props) {
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-background px-5">
       <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-3 py-2">
-        <Link href={`/${lang}`} className="mr-auto flex items-center gap-2 font-display text-xl text-foreground sm:text-2xl">
-          <Gem className="size-8 text-primary-strong" />
-          {t.brand}
+        <Link href={`/${lang}`} aria-label={t.brand} className="mr-auto flex flex-col items-center leading-none text-foreground [font-family:Arial,Helvetica,sans-serif]">
+          <span className="text-2xl font-bold tracking-tight">GemEx</span>
+          <span className="mt-0.5 pl-[0.35em] text-[9px] tracking-[0.35em] text-primary-strong">AUCTIONS</span>
         </Link>
         <nav className={`${open ? "flex" : "hidden"} order-last w-full flex-col items-stretch gap-3 border-t border-border py-4 text-center md:order-none md:flex md:w-auto md:flex-row md:items-center md:gap-7 md:border-0 md:py-0`}>
           <Link href={`/${lang}`} className="nav-link">{t.home}</Link>

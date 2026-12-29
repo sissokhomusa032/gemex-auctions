@@ -49,14 +49,14 @@ async function Manage({ params }: { params: PageProps<"/[lang]/auctioneer/[id]">
         <div className="space-y-2 p-5">
           <h1 className="break-words font-display text-3xl">{auction.title}</h1>
           <p className="text-muted">{date.format(auction.startsAt)} · {auction.location}</p>
-          <p className="text-sm font-semibold">{auction.published ? a.published : a.draft} · {t.count}: {lots.length}</p>
+          <p className={`text-sm font-semibold ${auction.published && !auction.closed ? "" : "text-danger"}`}>{auction.closed ? (lang === "sw" ? "Umefungwa" : lang === "zh" ? "已结束" : "Closed") : auction.published ? a.published : a.draft} · {t.count}: {lots.length}</p>
           <Countdown start={auction.startsAt.getTime()} end={endOfDay(auction.startsAt).getTime()} t={d.public} />
           <p className="whitespace-pre-line break-words">{auction.description}</p>
           <div className="flex flex-wrap items-start gap-3 pt-2">
             <Link href={`/${lang}/auctions/${auction.id}`} className={outline}>{t.preview}</Link>
             <Link href={`/${lang}/auctioneer/${auction.id}/edit`} className={outline}>{a.edit}</Link>
             <PublishButton auctionId={auction.id} published={auction.published} t={t} />
-            {auction.published && (
+            {auction.published && !auction.closed && (
               <form action={async () => {
                 "use server";
                 const session = await openLive(auction.id);

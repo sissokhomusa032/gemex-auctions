@@ -10,7 +10,7 @@ import type { Dictionary } from "@/lib/i18n";
 import { downloadXlsx } from "@/lib/xlsx";
 import "./auction-table.css";
 
-export type AuctionRow = { id: number; title: string; description: string; location: string; date: string; published: boolean; lots: number; bannerId: number | null };
+export type AuctionRow = { id: number; title: string; description: string; location: string; date: string; published: boolean; lots: number; bannerId: number | null; closed?: boolean };
 type Props = { lang: string; userId: number; rows: AuctionRow[]; t: Dictionary["table"]; a: Dictionary["auctioneer"] };
 type Action = "publish" | "delete";
 type Status = "all" | "published" | "draft";
@@ -122,7 +122,8 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
   };
 
   const headers = ["#", a.name, a.location, a.date, t.lots, t.status];
-  const values = (row: AuctionRow, index: number) => [index + 1, row.title, row.location, row.date, row.lots, row.published ? a.published : a.draft];
+  const state = (row: AuctionRow) => row.closed ? (lang === "sw" ? "Umefungwa" : lang === "zh" ? "已结束" : "Closed") : row.published ? a.published : a.draft;
+  const values = (row: AuctionRow, index: number) => [index + 1, row.title, row.location, row.date, row.lots, state(row)];
 
   // Excel and Print use every row that matches the filters, not only this page.
   const exportExcel = () => downloadXlsx(`auctions-${new Date().toISOString().slice(0, 10)}.xlsx`, [headers, ...found.map(values)]);
@@ -138,7 +139,7 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
     tab.print();
   };
 
-  const badge = (row: AuctionRow) => <span className={`erp-badge ${row.published ? "is-published" : ""}`}>{row.published ? a.published : a.draft}</span>;
+  const badge = (row: AuctionRow) => <span className={`erp-badge ${row.published && !row.closed ? "is-published" : ""}`} style={row.published && !row.closed ? undefined : { color: "#fff", background: "#b3261e" }}>{state(row)}</span>;
   const thumb = (row: AuctionRow) => row.bannerId
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={`/api/media/${row.bannerId}`} alt="" className="erp-thumb" />

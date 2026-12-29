@@ -30,8 +30,8 @@ async function Win({ params }: { params: Promise<{ lang: string; token: string }
     <article className="mx-auto grid max-w-2xl gap-5">
       <header className="rounded-3xl bg-surface p-6 text-center">
         <p className="text-sm font-bold uppercase tracking-wider text-success">✓ {x.badge}</p>
-        <h1 className="mt-2 break-words font-display text-3xl">{t.intro.winner}</h1>
-        <p className="mt-2 text-muted">{t.hello} {win.winnerName}</p>
+        <h1 className="mt-2 break-words font-display text-3xl">{t.mail.winner.heading.replace("{name}", () => win.winnerName)}</h1>
+        <p className="mt-2 text-muted">{t.mail.winner.body}</p>
         <p className="mt-4 text-sm text-muted">{t.amount}</p>
         <p className="text-3xl font-bold tabular-nums text-primary-strong">{formatTzs(win.amount, lang)}</p>
       </header>

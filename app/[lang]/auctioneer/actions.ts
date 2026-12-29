@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { mailJob, planReminders, queueCancelled, queueScheduleChange } from "@/lib/mail-queue";
+import { mailJob, planReminders, queueCancelled, queueNew, queueScheduleChange } from "@/lib/mail-queue";
 import { getAuction, getAuctioneer, publishAuctions, removeAuctions, storeAuction, unpublishAuction } from "@/lib/auctions";
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "@/lib/db";
@@ -39,7 +39,7 @@ export async function changeAuctions(action: "publish" | "delete", ids: number[]
   try {
     if (action === "publish") {
       const left = await publishAuctions(ids, user.id);
-      after(() => mailJob(planReminders));
+      after(() => mailJob(async () => { await queueNew(ids); await planReminders(); }));
       return left ? "partial" : "done";
     }
     if (action === "delete") {
@@ -88,7 +88,7 @@ export async function saveAuction(form: FormData): Promise<SaveResult> {
     if (id && !before) return { error: "invalid" };
     const saved = await storeAuction({ ...values, startsAt }, user.id, id || undefined);
     if (before && before.published && before.startsAt.getTime() !== startsAt.getTime()) {
-      after(() => mailJob(async () => { await queueScheduleChange(saved); await planReminders(); }));
+      after(() => mailJob(async () => { await queueScheduleChange(saved, before.startsAt); await planReminders(); }));
     }
     return { id: saved };
   } catch (error) {

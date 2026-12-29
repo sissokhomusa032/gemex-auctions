@@ -35,6 +35,18 @@ export async function planReminders() {
   }
 }
 
+export async function queueNew(auctionIds: number[]) {
+  await getPool().query(
+    `INSERT IGNORE INTO email_queue ${columns}
+     SELECT u.id, u.email, 'new', a.id, 0, COALESCE((SELECT n.lang FROM notifications n WHERE n.user_id = u.id ORDER BY n.id DESC LIMIT 1), 'en'), CONCAT('new:', a.id, ':', u.id), a.starts_at, UTC_TIMESTAMP(), UTC_TIMESTAMP()
+     FROM users u JOIN auctions a ON a.id = (SELECT x.id FROM auctions x WHERE x.id IN (?) AND x.deleted_at IS NULL
+       AND x.published_at IS NOT NULL AND x.starts_at > UTC_TIMESTAMP() ORDER BY x.starts_at LIMIT 1)
+     WHERE u.deleted_at IS NULL AND u.email_verified_at IS NOT NULL AND u.role <> 'auctioneer'
+       AND NOT EXISTS (SELECT 1 FROM email_optouts o WHERE o.user_id = u.id)
+       AND NOT EXISTS (SELECT 1 FROM email_queue q WHERE q.user_id = u.id AND q.type = 'new' AND q.created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY)`,
+    [auctionIds]);
+}
+
 // Called when the auctioneer really starts the broadcast. Pause and resume keep the same session, so one email each.
 export async function queueLive(sessionId: number) {
   await getPool().execute(
@@ -44,14 +56,14 @@ export async function queueLive(sessionId: number) {
      WHERE s.id = ? AND s.status = 'live' AND n.deleted_at IS NULL AND a.deleted_at IS NULL AND a.published_at IS NOT NULL`, [sessionId]);
 }
 
-export async function queueScheduleChange(auctionId: number) {
+export async function queueScheduleChange(auctionId: number, previous: Date) {
   await getPool().execute(
-    `INSERT IGNORE INTO email_queue ${columns}
+    `INSERT IGNORE INTO email_queue (user_id, recipient_email, type, auction_id, ref_id, lang, dedupe_key, event_at, scheduled_at, next_attempt_at, previous_at)
      SELECT n.user_id, u.email, 'changed', a.id, 0, n.lang, CONCAT('changed:', n.id, ':', ${stamp}, ':', UNIX_TIMESTAMP()),
-       a.starts_at, UTC_TIMESTAMP(), UTC_TIMESTAMP()
+       a.starts_at, UTC_TIMESTAMP(), UTC_TIMESTAMP(), ?
      ${subscribers}
      WHERE a.id = ? AND n.deleted_at IS NULL AND a.deleted_at IS NULL AND a.published_at IS NOT NULL AND a.starts_at > UTC_TIMESTAMP()`,
-    [auctionId]);
+    [previous, auctionId]);
 }
 
 // For auctions that were just deleted while published and still upcoming.
@@ -99,12 +111,16 @@ async function compose(q: RowDataPacket) {
   const base = appUrl();
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT a.id, a.title, a.location, a.starts_at, a.published_at, a.deleted_at,
-       a.starts_at > UTC_TIMESTAMP() AS upcoming FROM auctions a WHERE a.id = ?`, [q.auction_id]);
+       a.starts_at > UTC_TIMESTAMP() AS upcoming,
+       (SELECT MAX(m.id) FROM media m WHERE m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL) AS banner_id
+     FROM auctions a WHERE a.id = ?`, [q.auction_id]);
   const a = rows[0];
   if (!a) return null;
   const open = a.deleted_at === null && a.published_at !== null;
+  // Images are only served for published auctions.
   const common = { type, lang, title: String(a.title), startsAt: a.starts_at as Date, location: String(a.location), base,
-    url: `${base}/${lang}/auctions/${a.id}` };
+    url: `${base}/${lang}/auctions/${a.id}`, bannerUrl: open && a.banner_id ? `${base}/api/media/${a.banner_id}` : undefined,
+    previousAt: q.previous_at as Date | null };
 
   if (type === "winner") {
     const win = await loadWin(Number(q.ref_id), lang);
@@ -122,8 +138,17 @@ async function compose(q: RowDataPacket) {
       stopUrl: `${base}/${lang}/unsubscribe/${token}?invite=1` });
   }
 
+  if (type === "new") {
+    const [out] = await pool.execute<RowDataPacket[]>("SELECT user_id FROM email_optouts WHERE user_id = ?", [q.user_id]);
+    if (out[0] || !open || !Number(a.upcoming)) return null;
+    const stopUrl = `${base}/${lang}/news/${linkToken("news", Number(q.user_id))}`;
+    return { ...buildEmail({ ...common, stopUrl }), list: { unsubscribe: stopUrl } };
+  }
+
   const [subs] = await pool.execute<RowDataPacket[]>(
     "SELECT id FROM notifications WHERE user_id = ? AND auction_id = ? AND deleted_at IS NULL", [q.user_id, q.auction_id]);
+  // The confirmation is only true while the reminders are still off.
+  if (type === "stopped") return !subs[0] && open ? buildEmail(common) : null;
   if (!subs[0]) return null;
   const sameTime = q.event_at && (q.event_at as Date).getTime() === (a.starts_at as Date).getTime();
   if ((type === "r3" || type === "r1") && !(open && sameTime && Number(a.upcoming))) return null;

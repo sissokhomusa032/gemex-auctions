@@ -4,7 +4,7 @@ import { getPool } from "./db";
 import { getUser } from "./session";
 
 export type Auction = {
-  id: number; title: string; description: string; location: string; startsAt: Date; published: boolean; bannerId: number | null;
+  id: number; title: string; description: string; location: string; startsAt: Date; published: boolean; bannerId: number | null; closed?: boolean;
 };
 export type AuctionInput = { title: string; description: string; location: string; startsAt: Date };
 
@@ -22,13 +22,14 @@ export async function getAuctioneer() {
 
 const select = `SELECT a.*,
   (SELECT MAX(m.id) FROM media m WHERE m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL) AS banner_id,
-  (SELECT COUNT(*) FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL) AS lots
+  (SELECT COUNT(*) FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL) AS lots,
+  EXISTS (SELECT 1 FROM live_sessions s WHERE s.auction_id = a.id AND s.status = 'completed' AND s.deleted_at IS NULL) AS closed
   FROM auctions a WHERE a.deleted_at IS NULL AND a.created_by = ?`;
 
 const toAuction = (row: RowDataPacket): Auction & { lots: number } => ({
   id: Number(row.id), title: row.title, description: row.description, location: row.location,
   startsAt: row.starts_at, published: row.published_at !== null,
-  bannerId: row.banner_id ? Number(row.banner_id) : null, lots: Number(row.lots),
+  bannerId: row.banner_id ? Number(row.banner_id) : null, lots: Number(row.lots), closed: Boolean(row.closed),
 });
 
 // Every function below only touches auctions owned by the given auctioneer.

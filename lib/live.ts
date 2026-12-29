@@ -57,7 +57,9 @@ export async function viewerToken(auctionId: number, user: { id: number; name: s
 export async function openSession(auctionId: number, userId: number): Promise<number | null> {
   const pool = getPool();
   const [allowed] = await pool.execute<RowDataPacket[]>(
-    "SELECT id FROM auctions WHERE id = ? AND created_by = ? AND published_at IS NOT NULL AND deleted_at IS NULL", [auctionId, userId]);
+    `SELECT id FROM auctions WHERE id = ? AND created_by = ? AND published_at IS NOT NULL AND deleted_at IS NULL
+     AND NOT EXISTS (SELECT 1 FROM live_sessions s WHERE s.auction_id = auctions.id AND s.status = 'completed' AND s.deleted_at IS NULL)`,
+    [auctionId, userId]);
   if (!allowed.length) return null;
   try {
     const [made] = await pool.execute<ResultSetHeader>(
