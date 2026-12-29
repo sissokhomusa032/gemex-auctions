@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { pendingToken, sendCode } from "@/lib/accounts";
+import { isAdmin } from "@/lib/admin";
 import { isAuctioneer } from "@/lib/auctions";
 import { isLocale, type Dictionary } from "@/lib/i18n";
 import { createSession, destroySession, login } from "@/lib/session";
@@ -41,7 +42,10 @@ export async function signIn(_: LoginState, form: FormData): Promise<LoginState>
       await createSession(result.userId);
       (await cookies()).delete("return_to");
       // Auctioneers always land in the dashboard.
-      if ((await isAuctioneer(result.userId)) && !/^\/(en|sw|zh)\/auctioneer(\/|$)/i.test(target)) target = `/${lang}/auctioneer`;
+      if (await isAdmin(result.userId)) {
+        // Admins land on the admin dashboard, unless the link asked for another page.
+        if (!next) target = `/${lang}/admin`;
+      } else if ((await isAuctioneer(result.userId)) && !/^\/(en|sw|zh)\/auctioneer(\/|$)/i.test(target)) target = `/${lang}/auctioneer`;
     } else {
       (await cookies()).set("pending_user", pendingToken(result.userId), {
         httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 1800,

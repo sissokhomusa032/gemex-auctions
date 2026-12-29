@@ -4,7 +4,9 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 function Hide({ children }: { children: React.ReactNode }) {
-  return usePathname().split("/")[2] === "auctioneer" ? null : children;
+  const [, , area, page] = usePathname().split("/");
+  // The admin migrations page keeps the public header.
+  return area === "auctioneer" || (area === "admin" && !page) ? null : children;
 }
 
 // Hides the public website header and footer on the dashboard.

@@ -1,0 +1,70 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { logout } from "@/app/[lang]/(auth)/login/actions";
+import { Icon, type IconName } from "@/components/ui/icons";
+
+// Same look as the auctioneer dashboard. The menu jumps to the sections of the admin page.
+const items: { id: string; label: string; icon: IconName }[] = [
+  { id: "overview", label: "Dashboard", icon: "home" },
+  { id: "auctioneers", label: "Auctioneers", icon: "attendees" },
+  { id: "create", label: "Create auction", icon: "auctions" },
+  { id: "rooms", label: "Auction rooms", icon: "live" },
+  { id: "winners", label: "Winners", icon: "analytics" },
+];
+
+export function AdminShell({ lang, name, children }: { lang: string; name: string; children: React.ReactNode }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [section, setSection] = useState("overview");
+
+  useEffect(() => {
+    const read = () => setSection(window.location.hash.slice(1) || "overview");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+
+  return (
+    <div className="-mx-5 -my-12 flex min-h-screen bg-surface">
+      {open && <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-foreground/40 lg:hidden" onClick={() => setOpen(false)} />}
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 overflow-y-auto bg-inverse p-3 text-on-inverse transition-all lg:sticky lg:top-0 lg:h-screen ${open ? "" : "max-lg:invisible max-lg:-translate-x-full"} ${collapsed ? "lg:w-20" : ""}`}>
+        <div className={`border-b border-on-inverse/15 px-3 pb-4 pt-2 ${collapsed ? "lg:sr-only" : ""}`}>
+          <p className="font-display text-xl">GemEx Auctions</p>
+          <p className="truncate text-sm opacity-75">{name}</p>
+        </div>
+        <nav className="grid gap-1 py-3">
+          {items.map((i) => (
+            <a key={i.id} href={`#${i.id}`} title={i.label} onClick={() => setOpen(false)} aria-current={section === i.id ? "location" : undefined}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${section === i.id ? "bg-background text-primary-strong shadow-sm" : "hover:bg-on-inverse/10"}`}>
+              <span className="grid w-6 shrink-0 place-content-center"><Icon name={i.icon} /></span>
+              <span className={collapsed ? "lg:sr-only" : ""}>{i.label}</span>
+            </a>
+          ))}
+        </nav>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center gap-3 border-b border-border bg-background px-4 py-3">
+          <button type="button" aria-label="Menu" className="rounded-lg border border-border px-3 py-1.5"
+            onClick={() => (window.matchMedia("(min-width: 64rem)").matches ? setCollapsed(!collapsed) : setOpen(true))}><Icon name="menu" /></button>
+          <p className="min-w-0 truncate font-display text-xl">{items.find((i) => i.id === section)?.label ?? "Dashboard"}</p>
+          <details className="relative ml-auto">
+            <summary className="cursor-pointer list-none rounded-lg bg-primary-strong px-3.5 py-2 font-semibold text-on-primary">{name.charAt(0).toUpperCase()}</summary>
+            <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border bg-background p-2 shadow-xl">
+              <p className="truncate px-3 py-2">{name}</p>
+              <button type="button" className="w-full rounded-lg px-3 py-2 text-left hover:bg-surface"
+                onClick={() => logout().then(() => { router.replace(`/${lang}`); router.refresh(); })}>Log out</button>
+            </div>
+          </details>
+        </header>
+        <div className="flex-1 p-4 sm:p-6">{children}</div>
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background px-4 py-3 text-xs text-muted sm:px-6">
+          <span>© GemEx Auctions</span>
+          <a href="mailto:info@gemexauctions.co.tz" className="hover:text-primary-strong">info@gemexauctions.co.tz</a>
+        </footer>
+      </div>
+    </div>
+  );
+}

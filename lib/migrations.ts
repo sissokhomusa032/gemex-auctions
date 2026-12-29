@@ -1,7 +1,6 @@
 import "server-only";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
-import { hashPassword } from "./accounts";
 
 type Step = (db: PoolConnection) => Promise<void>;
 type Migration = { id: string; up: Step; down?: Step };
@@ -161,18 +160,9 @@ const migrations: Migration[] = [
       starts_at DATETIME NOT NULL, published_at DATETIME NULL, INDEX (starts_at)`),
   },
   {
+    // Kept so the numbering stays the same. Accounts live only in the database: auctioneers are added from the admin dashboard.
     id: "0009_seed_auctioneer",
-    up: async (db) => {
-      const name = process.env.AUCTIONEER_NAME?.trim();
-      const email = process.env.AUCTIONEER_EMAIL?.trim().toLowerCase();
-      const password = process.env.AUCTIONEER_PASSWORD ?? "";
-      if (!name || !email || password.length < 8 || password.length > 128) {
-        throw Object.assign(new Error("Auctioneer settings missing"), { code: "AUCTIONEER_ENV_MISSING" });
-      }
-      await db.execute(
-        "INSERT INTO users (full_name, email, password_hash, role, email_verified_at) VALUES (?, ?, ?, 'auctioneer', UTC_TIMESTAMP())",
-        [name, email, await hashPassword(password)]);
-    },
+    up: async () => {},
   },
   {
     id: "0010_create_products",
