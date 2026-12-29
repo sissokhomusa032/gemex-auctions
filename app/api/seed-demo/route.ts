@@ -29,7 +29,8 @@ const DEMO = "a.created_by = ? AND a.title LIKE 'Demo Auction %' AND a.deleted_a
 
 type Kind = "photo" | "video";
 type Found = { name: string; url: string };
-async function search(kind: Kind, query: string, number: number): Promise<Found[]> {
+// Returns null only when Wikimedia has no more results at all.
+async function search(kind: Kind, query: string, number: number): Promise<Found[] | null> {
   const pages = await commons({
     generator: "search", gsrnamespace: "6", gsrlimit: "50", gsroffset: String((number - 1) * 50),
     gsrsearch: `${query} filetype:${kind === "photo" ? "bitmap" : "video"}`,
@@ -37,6 +38,7 @@ async function search(kind: Kind, query: string, number: number): Promise<Found[
       ? { prop: "imageinfo", iiprop: "url|mime|size", iiurlwidth: "500" }
       : { prop: "videoinfo", viprop: "derivatives" }),
   });
+  if (!pages.length) return null;
   return pages.flatMap((page) => {
     const id = String(page.pageid).padStart(12, "0");
     if (kind === "photo") {
@@ -59,10 +61,11 @@ async function download(url: string) {
 
 // Adds one file that has never been used. Only videos are uploaded to Blob.
 async function attach(kind: Kind, queries: string[], used: Set<string>, auctionId: number, lotId: number | null, position: number, userId: number) {
-  for (const query of queries) {
-    for (let number = 1; number <= 3; number++) {
+  // When the product's own subject runs out, take a file of any subject.
+  for (const query of [...queries, "vehicle", "tool", "building", "animal", "flower", "landscape", "food", "people"]) {
+    for (let number = 1; number <= 20; number++) {
       const results = await search(kind, query, number);
-      if (!results.length) break;
+      if (!results) break;
       for (const found of results) {
         if (used.has(found.name)) continue;
         used.add(found.name);
