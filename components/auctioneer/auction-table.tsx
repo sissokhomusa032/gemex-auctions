@@ -13,7 +13,10 @@ import "./auction-table.css";
 export type AuctionRow = { id: number; title: string; description: string; location: string; date: string; published: boolean; lots: number; bannerId: number | null; closed?: boolean };
 type Props = { lang: string; userId: number; rows: AuctionRow[]; t: Dictionary["table"]; a: Dictionary["auctioneer"] };
 type Action = "publish" | "delete";
-type Status = "all" | "published" | "draft";
+type Status = "all" | "published" | "completed" | "draft";
+
+// An auction whose live session has ended is completed, no longer just published.
+const statusOf = (row: AuctionRow): Status => row.closed ? "completed" : row.published ? "published" : "draft";
 
 const SIZES = [50, 100, 250, 500];
 const DEFAULT_SIZE = 500;
@@ -86,7 +89,7 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
 
   const query = search.trim().toLowerCase();
   const found = rows.filter((row) =>
-    (status === "all" || row.published === (status === "published")) &&
+    (status === "all" || statusOf(row) === status) &&
     (!query || `${row.title} ${row.location} ${row.date}`.toLowerCase().includes(query)));
   const last = Math.max(1, Math.ceil(found.length / size));
   const current = Math.min(page, last);
@@ -122,7 +125,8 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
   };
 
   const headers = ["#", a.name, a.location, a.date, t.lots, t.status];
-  const state = (row: AuctionRow) => row.closed ? (lang === "sw" ? "Umefungwa" : lang === "zh" ? "已结束" : "Closed") : row.published ? a.published : a.draft;
+  const completed = lang === "sw" ? "Umekamilika" : lang === "zh" ? "已完成" : "Completed";
+  const state = (row: AuctionRow) => row.closed ? completed : row.published ? a.published : a.draft;
   const values = (row: AuctionRow, index: number) => [index + 1, row.title, row.location, row.date, row.lots, state(row)];
 
   // Excel and Print use every row that matches the filters, not only this page.
@@ -161,8 +165,9 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
 
   const cards: [Status, string, number][] = [
     ["all", t.allAuctions, rows.length],
-    ["published", a.published, rows.filter((row) => row.published).length],
-    ["draft", a.draft, rows.filter((row) => !row.published).length],
+    ["published", a.published, rows.filter((row) => statusOf(row) === "published").length],
+    ["completed", completed, rows.filter((row) => statusOf(row) === "completed").length],
+    ["draft", a.draft, rows.filter((row) => statusOf(row) === "draft").length],
   ];
 
   return (
@@ -215,6 +220,7 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
               <select aria-label={t.status} value={status} className="erp-input" onChange={(e) => choose(e.target.value as Status)}>
                 <option value="all">{t.all}</option>
                 <option value="published">{a.published}</option>
+                <option value="completed">{completed}</option>
                 <option value="draft">{a.draft}</option>
               </select>
               <div className="erp-search">

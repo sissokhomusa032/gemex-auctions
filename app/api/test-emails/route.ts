@@ -27,7 +27,9 @@ async function safely(run: () => Promise<Response>) {
   } catch (error) {
     unstable_rethrow(error);
     console.error("Test emails failed:", error);
-    const code = (error as { code?: string }).code ?? "see the server log";
+    // A missing setting is safe to name. Other error messages stay in the server log.
+    const message = (error as Error).message ?? "";
+    const code = (error as { code?: string }).code ?? (message.endsWith("is not configured") ? message : "see the server log");
     return page(`Something failed: ${code}`, false);
   }
 }
