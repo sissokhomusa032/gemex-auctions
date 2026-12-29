@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import nodemailer from "nodemailer";
 import type { RowDataPacket } from "mysql2/promise";
 import { getAuctioneer } from "@/lib/auctions";
@@ -16,14 +17,35 @@ const page = (message: string, button: boolean) => new Response(
   `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test emails</title><body style="font-family:sans-serif;padding:32px"><h1>Test emails</h1><p style="white-space:pre-line">${message}</p>${button ? `<form method="post"><button>Send ${TYPES.length} test emails to ${TO}</button></form>` : ""}`,
   { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 
+// API addresses have no language prefix, so this page links to the English sign-in.
+const signIn = () => page('Sign in as the auctioneer first, then open this address again.\n<a href="/en/login">Sign in</a>', false);
+
+// Shows the reason on the page instead of the browser's "This page isn't working".
+async function safely(run: () => Promise<Response>) {
+  try {
+    return await run();
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Test emails failed:", error);
+    const code = (error as { code?: string }).code ?? "see the server log";
+    return page(`Something failed: ${code}`, false);
+  }
+}
+
 export async function GET() {
-  if (!(await getAuctioneer())) return new Response("Sign in as the auctioneer first.", { status: 403 });
-  return page("These are samples. Their unsubscribe and winner links only open the auction page.", true);
+  return safely(async () => {
+    if (!(await getAuctioneer())) return signIn();
+    return page("These are samples. Their unsubscribe and winner links only open the auction page.", true);
+  });
 }
 
 export async function POST() {
+  return safely(send);
+}
+
+async function send() {
   const user = await getAuctioneer();
-  if (!user) return new Response("Sign in as the auctioneer first.", { status: 403 });
+  if (!user) return signIn();
   const { MAIL_HOST, MAIL_PORT, MAIL_SECURE, MAIL_USERNAME, MAIL_PASSWORD } = process.env;
   if (!MAIL_HOST || !MAIL_USERNAME || !MAIL_PASSWORD) return page("Mail is not configured.", false);
 
