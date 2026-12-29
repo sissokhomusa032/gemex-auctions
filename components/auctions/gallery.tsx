@@ -1,3 +1,4 @@
+import { SafeImage } from "@/components/ui/safe-image";
 import type { Media } from "@/lib/media";
 
 // The first item is large; videos keep their controls, photos open full size.
@@ -11,8 +12,7 @@ export function Gallery({ items, title }: { items: Media[]; title: string }) {
             <video src={`/api/media/${item.id}`} controls preload="metadata" className="aspect-square h-full w-full object-contain" />
           ) : (
             <a href={`/api/media/${item.id}`} target="_blank" className="block h-full overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/media/${item.id}`} alt={title} loading="lazy" className="aspect-square h-full w-full object-cover transition duration-500 hover:scale-105" />
+              <SafeImage src={`/api/media/${item.id}`} alt={title} loading="lazy" className="aspect-square h-full w-full object-cover transition duration-500 hover:scale-105" />
             </a>
           )}
         </li>

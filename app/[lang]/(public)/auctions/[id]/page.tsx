@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -17,6 +18,26 @@ import { planReminders } from "@/lib/mail-queue";
 import { inviteByEmail } from "./invite-actions";
 import { auctionCategory, markPresent } from "@/lib/room";
 import { getUser } from "@/lib/session";
+import { siteUrl } from "@/lib/site";
+import { SafeImage } from "@/components/ui/safe-image";
+
+// Title, description, canonical link and preview picture for search engines and WhatsApp.
+export async function generateMetadata({ params }: PageProps<"/[lang]/auctions/[id]">): Promise<Metadata> {
+  await connection();
+  const { lang, id } = await params;
+  const auction = /^\d+$/.test(id) ? await getPublic(Number(id)) : null;
+  if (!auction) return {};
+  const path = `/${lang}/auctions/${auction.id}`;
+  const title = auction.title;
+  const description = auction.description.replace(/\s+/g, " ").slice(0, 160);
+  return {
+    metadataBase: new URL(siteUrl()),
+    title,
+    description,
+    alternates: { canonical: path, languages: { en: `/en/auctions/${auction.id}`, sw: `/sw/auctions/${auction.id}`, zh: `/zh/auctions/${auction.id}` } },
+    openGraph: { title, description, url: path, images: [auction.bannerId ? `/api/media/${auction.bannerId}` : "/api/brand/logo"] },
+  };
+}
 
 async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">["params"] }) {
   await connection();
@@ -50,8 +71,7 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
     <>
       {!auction.published && <p className="mb-4 rounded-lg bg-surface px-4 py-3 font-semibold text-danger">{d.lots.draftPreview}</p>}
       {auction.bannerId && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/media/${auction.bannerId}`} alt={auction.title} className="aspect-[16/9] w-full rounded-3xl object-cover sm:aspect-[16/7]" />
+        <SafeImage src={`/api/media/${auction.bannerId}`} alt={auction.title} className="aspect-[16/9] w-full rounded-3xl object-cover sm:aspect-[16/7]" />
       )}
       <div className="mt-6 rounded-2xl border border-border border-t-4 border-t-primary bg-surface p-6 sm:p-8">
       <h1 className="break-words font-display text-3xl leading-tight sm:text-5xl">{auction.title}</h1>
@@ -88,7 +108,7 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
       )}
       </div>
       {auction.published && (
-        <Share lang={lang} title={auction.title} url={`${(process.env.APP_URL ?? "").replace(/\/+$/, "")}${path}`}
+        <Share lang={lang} title={auction.title} url={`${siteUrl()}${path}`}
           loginHref={user ? null : login} canInvite={upcoming || auction.live} invite={inviteByEmail.bind(null, auction.id, lang)} />
       )}
       {broadcast && !user && (
@@ -113,10 +133,7 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
             <Link href={`/${lang}/auctions/${auction.id}/lots/${lot.id}`} className="flex h-full flex-col">
               <div className="relative aspect-[4/3] bg-surface">
                 <span className="absolute left-3 top-3 rounded-md bg-inverse px-2.5 py-1 text-sm font-bold text-on-inverse">#{index + 1}</span>
-                {lot.imageId && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/media/${lot.imageId}`} alt="" loading="lazy" className="h-full w-full object-cover" />
-                )}
+                <SafeImage src={lot.imageId ? `/api/media/${lot.imageId}` : undefined} loading="lazy" className="h-full w-full object-cover" />
               </div>
               <div className="flex flex-1 flex-col gap-2 p-4">
                 <p className="text-sm text-muted">{lot.category}</p>

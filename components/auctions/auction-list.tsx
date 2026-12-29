@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Countdown } from "@/components/auctions/countdown";
+import { ShareButton } from "@/components/auctions/share-button";
+import { SafeImage } from "@/components/ui/safe-image";
 import { getDictionary } from "@/lib/i18n";
 import { listPublic } from "@/lib/public";
+import { siteUrl } from "@/lib/site";
 
 const words = {
   en: { live: "Live now", week: "This week", month: "Later this month", next: "Next month", ended: "Ended" },
@@ -54,12 +57,10 @@ export async function AuctionList({ lang }: { lang: string }) {
   const href = (a: Auction) => `/${lang}/auctions/${a.id}`;
   const image = (a: Auction, className: string) => (
     <div className={`hero overflow-hidden ${className}`}>
-      {a.bannerId && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/api/media/${a.bannerId}`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-      )}
+      <SafeImage src={a.bannerId ? `/api/media/${a.bannerId}` : undefined} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
     </div>
   );
+  const share = (a: Auction, className: string) => <ShareButton lang={lang} title={a.title} url={`${siteUrl()}${href(a)}`} className={className} />;
   const countdown = (a: Auction) => <Countdown start={a.startsAt.getTime()} end={a.endsAt.getTime()} t={t} />;
 
   return (
@@ -83,7 +84,8 @@ export async function AuctionList({ lang }: { lang: string }) {
           {g.layout === "rows" && (
             <ul className="divide-y divide-border">
               {g.items.map((a) => (
-                <li key={a.id}>
+                <li key={a.id} className="relative">
+                  {share(a, "absolute right-2 top-7 z-10")}
                   <Link href={href(a)} className="group grid gap-4 py-5 sm:grid-cols-[18rem_1fr_auto] sm:items-center sm:gap-6">
                     {image(a, "aspect-[16/9] rounded-lg")}
                     <div className="min-w-0">
@@ -102,7 +104,8 @@ export async function AuctionList({ lang }: { lang: string }) {
           {g.layout === "posters" && (
             <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
               {g.items.map((a) => (
-                <li key={a.id}>
+                <li key={a.id} className="relative">
+                  {share(a, "absolute right-2 top-2 z-10")}
                   <Link href={href(a)} className="group block">
                     <div className="relative">
                       {image(a, "aspect-[4/5] rounded-lg")}
@@ -123,8 +126,8 @@ export async function AuctionList({ lang }: { lang: string }) {
           {g.layout === "agenda" && (
             <ul className="grid gap-x-10 md:grid-cols-2">
               {g.items.map((a) => (
-                <li key={a.id} className="border-b border-border">
-                  <Link href={href(a)} className="group flex items-center gap-4 py-3">
+                <li key={a.id} className="flex items-center gap-3 border-b border-border">
+                  <Link href={href(a)} className="group flex min-w-0 flex-1 items-center gap-4 py-3">
                     <p className="w-12 shrink-0 text-center">
                       <span className="block text-2xl font-bold leading-none text-primary-strong">{day.format(a.startsAt)}</span>
                       <span className="text-sm text-muted">{month.format(a.startsAt)}</span>
@@ -135,6 +138,7 @@ export async function AuctionList({ lang }: { lang: string }) {
                     </div>
                     {image(a, "h-14 w-20 shrink-0 rounded-md")}
                   </Link>
+                  {share(a, "shrink-0")}
                 </li>
               ))}
             </ul>

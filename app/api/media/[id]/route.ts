@@ -12,7 +12,11 @@ export async function GET(request: Request, { params }: RouteContext<"/api/media
   // Drafts are visible to their owner only.
   if (!media || (!media.published && (await getAuctioneer())?.id !== media.ownerId)) return new Response(null, { status: 404 });
 
-  const demo = await demoPhotoUrl(media.name);
+  // A failed lookup returns 404 below, so the page shows the default picture.
+  const demo = await demoPhotoUrl(media.name).catch((error) => {
+    console.error("Demo photo failed", id, error);
+    return null;
+  });
   if (demo) return new Response(null, { status: 302, headers: { Location: demo, "Cache-Control": "private, max-age=86400" } });
 
   let start = 0;
@@ -36,7 +40,11 @@ export async function GET(request: Request, { params }: RouteContext<"/api/media
   let stream: ReadableStream;
   if (existsSync(media.file)) stream = Readable.toWeb(createReadStream(media.file, { start, end })) as ReadableStream;
   else {
-    const blob = await get(media.name, { access: "public", useCache: !partial, headers: partial ? { range: `bytes=${start}-${end}` } : undefined });
+    const blob = await get(media.name, { access: "public", useCache: !partial, headers: partial ? { range: `bytes=${start}-${end}` } : undefined })
+      .catch((error) => {
+        console.error("Media read failed", id, error);
+        return null;
+      });
     if (!blob?.stream) return new Response(null, { status: 404 });
     stream = blob.stream;
   }

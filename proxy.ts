@@ -5,6 +5,8 @@ const COOKIE = "lang";
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // The favicon (app/icon.tsx) has no file extension and must not get a language prefix.
+  if (pathname === "/icon") return NextResponse.next();
   const first = pathname.split("/")[1];
 
   if (isLocale(first)) {
