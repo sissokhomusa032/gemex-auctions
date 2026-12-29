@@ -10,7 +10,6 @@ export const maxDuration = 60;
 
 const TOTAL = 100;
 const VIDEO_AUCTIONS = 5;
-const MAX_SIZE = { photo: 100_000, video: 5_000_000 };
 const CITIES = ["Dar es Salaam", "Arusha", "Mwanza", "Dodoma", "Zanzibar", "Mbeya", "Morogoro", "Tanga", "Moshi", "Iringa"];
 const PRODUCTS: [string, string, number][] = [
   ["Toyota Land Cruiser", "car", 45000000], ["Toyota Hilux Pickup", "pickup truck", 32000000], ["Honda Motorcycle", "motorcycle", 1800000],
@@ -23,10 +22,9 @@ const PRODUCTS: [string, string, number][] = [
 ];
 // Demo Auction 001 to 005 also need one video per lot.
 const FIRST_WITHOUT_VIDEO = `Demo Auction ${String(VIDEO_AUCTIONS + 1).padStart(3, "0")}`;
+// A missing video never holds an auction back; only missing images do.
 const INCOMPLETE = `EXISTS (SELECT 1 FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL
-  AND ((SELECT COUNT(*) FROM media m WHERE m.lot_id = l.id AND m.mime LIKE 'image/%' AND m.deleted_at IS NULL) < 3
-    OR (a.title < '${FIRST_WITHOUT_VIDEO}'
-      AND NOT EXISTS (SELECT 1 FROM media v WHERE v.lot_id = l.id AND v.mime LIKE 'video/%' AND v.deleted_at IS NULL))))`;
+  AND (SELECT COUNT(*) FROM media m WHERE m.lot_id = l.id AND m.mime LIKE 'image/%' AND m.deleted_at IS NULL) < 3)`;
 const DEMO = "a.created_by = ? AND a.title LIKE 'Demo Auction %' AND a.deleted_at IS NULL";
 
 type Kind = "photo" | "video";
@@ -43,29 +41,23 @@ async function search(kind: Kind, query: string, number: number): Promise<Found[
     const id = String(page.pageid).padStart(12, "0");
     if (kind === "photo") {
       const info = page.imageinfo?.[0];
-      return info?.mime === "image/jpeg" && info.width >= 500 && info.thumburl
+      return info?.mime === "image/jpeg" && info.thumburl
         ? [{ name: `${DEMO_PHOTO}${id}.jpg`, url: info.thumburl }] : [];
     }
     // The smallest WebM version of the video.
-    const url = page.videoinfo?.[0]?.derivatives?.filter((d) => d.type.startsWith("video/webm") && (d.height ?? 0) >= 144)
+    const url = page.videoinfo?.[0]?.derivatives?.filter((d) => d.type.startsWith("video/webm"))
       .sort((x, y) => (x.height ?? 0) - (y.height ?? 0))[0]?.src;
     return url ? [{ name: `de400000-0000-4000-8000-${id}.webm`, url }] : [];
   });
 }
 
-// Returns null when the file is over the limit, without reading it all when the size is announced.
-async function download(url: string, limit: number) {
+async function download(url: string) {
   const response = await fetch(url, { headers: { "User-Agent": AGENT }, cache: "no-store", signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`Download failed (${response.status})`);
-  if (Number(response.headers.get("content-length")) > limit) {
-    await response.body?.cancel();
-    return null;
-  }
-  const file = Buffer.from(await response.arrayBuffer());
-  return file.length <= limit ? file : null;
+  return Buffer.from(await response.arrayBuffer());
 }
 
-// Adds one file that has never been used and fits the limit. Only videos are uploaded to Blob.
+// Adds one file that has never been used. Only videos are uploaded to Blob.
 async function attach(kind: Kind, queries: string[], used: Set<string>, auctionId: number, lotId: number | null, position: number, userId: number) {
   for (const query of queries) {
     for (let number = 1; number <= 3; number++) {
@@ -74,8 +66,7 @@ async function attach(kind: Kind, queries: string[], used: Set<string>, auctionI
       for (const found of results) {
         if (used.has(found.name)) continue;
         used.add(found.name);
-        const file = await download(found.url, MAX_SIZE[kind]);
-        if (!file) continue;
+        const file = await download(found.url);
         const mime = kind === "video" ? "video/webm" : "image/jpeg";
         if (kind === "video") await put(found.name, file, { access: "public", contentType: mime, addRandomSuffix: false, allowOverwrite: true });
         await getPool().execute(
@@ -85,12 +76,12 @@ async function attach(kind: Kind, queries: string[], used: Set<string>, auctionI
       }
     }
   }
-  throw new Error(`No unused ${kind} under the size limit for "${queries[0]}".`);
+  throw new Error(`No unused ${kind} found for "${queries[0]}".`);
 }
 
 async function findIncomplete(userId: number) {
   const [rows] = await getPool().execute<RowDataPacket[]>(
-    `SELECT a.id FROM auctions a WHERE ${DEMO} AND ${INCOMPLETE} ORDER BY a.id LIMIT 1`, [userId]);
+    `SELECT a.id FROM auctions a WHERE ${DEMO} AND (a.published_at IS NULL OR ${INCOMPLETE}) ORDER BY a.id LIMIT 1`, [userId]);
   return rows[0] ? Number(rows[0].id) : null;
 }
 
@@ -149,8 +140,12 @@ async function fill(auctionId: number, userId: number) {
         await attach("photo", [query, "product"], used, auctionId, Number(lot.id), ++position, userId);
       }
       if (withVideo && !media.some((m) => String(m.mime).startsWith("video/"))) {
-        // Small videos are scarce, so general subjects are the fallback.
-        await attach("video", [query, "product", "business", "market"], used, auctionId, Number(lot.id), ++position, userId);
+        // If no video can be added (none found, or storage is full), carry on with the images.
+        try {
+          await attach("video", [query, "product", "business", "market", "nature", "city"], used, auctionId, Number(lot.id), ++position, userId);
+        } catch (error) {
+          console.error(`No video for lot ${lot.id}:`, error);
+        }
       }
     }));
   }
