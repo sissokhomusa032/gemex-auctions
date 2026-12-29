@@ -40,7 +40,7 @@ async function Insights({ params }: { params: Promise<{ lang: string }> }) {
       {/* While a broadcast is on air, there is nothing new to start. */}
       {onAir
         ? <div className="erp-head"><Link href={`/${lang}/auctioneer/live/${onAir.id}`} className="erp-btn is-primary">{w.open}</Link></div>
-        : <GoLive lang={lang} options={auctions.filter((x) => x.published && !x.closed).map((x) => ({ id: x.id, label: `${x.title} · ${date.format(x.startsAt)}` }))} />}
+        : <GoLive lang={lang} options={auctions.filter((x) => x.published && !x.closed).map((x) => ({ id: x.id, title: x.title, date: date.format(x.startsAt) }))} />}
       <p className="text-sm text-muted">{w.hint}</p>
 
       <div className="erp-cards">
