@@ -1,6 +1,8 @@
 "use server";
 
+import { after } from "next/server";
 import { announce } from "@/lib/announce";
+import { mailJob, queueLive } from "@/lib/mail-queue";
 import { getAuctioneer } from "@/lib/auctions";
 import { changeSession, openSession, type LiveAction } from "@/lib/live";
 import { presentLot, presentManual, type ManualError, type ManualInput } from "@/lib/stage";
@@ -48,6 +50,8 @@ export async function controlLive(sessionId: number, action: LiveAction) {
     const result = await changeSession(sessionId, action, user);
     // Viewers learn of a start or pause at once. Ending removes the room, so the poll covers that.
     if (!("error" in result)) await announce(sessionId);
+    // Sent only when the auctioneer really goes live. Resuming does not send it twice.
+    if (!("error" in result) && action === "start") after(() => mailJob(() => queueLive(sessionId)));
     return result;
   } catch (error) {
     log(error);

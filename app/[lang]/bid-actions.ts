@@ -3,6 +3,7 @@
 import { after } from "next/server";
 import { actOnLot, type BidAction, type BidInput, type BidResult, type ItemRef } from "@/lib/bids";
 import { announce } from "@/lib/announce";
+import { mailJob, queueWinners } from "@/lib/mail-queue";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getUser } from "@/lib/session";
 
@@ -23,5 +24,6 @@ export async function bidAction(sessionId: number, item: ItemRef, action: BidAct
     bid && { amount: bid.amount, roundId: bid.roundId, requestKey: bid.requestKey, version: bid.version });
   // Only after the commit, and after the reply, so a slow broadcast never delays or changes a result.
   if (!result.error) after(() => announce(sessionId, result.broadcast));
+  if (!result.error && action === "confirm") after(() => mailJob(queueWinners));
   return result;
 }

@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { sendReminders } from "@/lib/public";
+import { runEmailJobs } from "@/lib/mail-queue";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     return new Response(null, { status: 401 });
   }
   try {
-    return Response.json(await sendReminders());
+    return Response.json(await runEmailJobs());
   } catch (error) {
     console.error("Reminders failed:", (error as { code?: string }).code);
     return new Response(null, { status: 500 });

@@ -11,7 +11,10 @@ import { isAuctioneer } from "@/lib/auctions";
 import { liveSession } from "@/lib/live";
 import { listLots } from "@/lib/lots";
 import { listAuctionMedia } from "@/lib/media";
-import { getPublic, isSubscribed, subscribe } from "@/lib/public";
+import { getPublic, isSubscribed, subscribe, unsubscribe } from "@/lib/public";
+import { Share } from "@/components/auctions/share";
+import { planReminders } from "@/lib/mail-queue";
+import { inviteByEmail } from "./invite-actions";
 import { auctionCategory, markPresent } from "@/lib/room";
 import { getUser } from "@/lib/session";
 
@@ -31,12 +34,12 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
   const d = getDictionary(lang);
   const t = d.public;
   const w = ({
-    en: { remind: "Remind me by email", set: "Reminder set", invite: "Invite on WhatsApp", sms: "Invite by SMS" },
-    sw: { remind: "Nikumbushe kwa barua pepe", set: "Kumbusho limewekwa", invite: "Alika kwa WhatsApp", sms: "Alika kwa SMS" },
-    zh: { remind: "邮件提醒我", set: "已设置提醒", invite: "通过 WhatsApp 邀请", sms: "通过短信邀请" },
+    en: { remind: "Notify Me", set: "You will get email reminders", stop: "Cancel reminders", note: "Email 3 days before, 1 day before and when the auction goes live." },
+    sw: { remind: "Nijulishe", set: "Utapata vikumbusho kwa barua pepe", stop: "Acha vikumbusho", note: "Barua pepe siku 3 kabla, siku 1 kabla na mnada ukiwa mubashara." },
+    zh: { remind: "提醒我", set: "您将收到邮件提醒", stop: "取消提醒", note: "开拍前 3 天、前 1 天及直播开始时发送邮件。" },
   } as const)[lang as "en" | "sw" | "zh"];
   const path = `/${lang}/auctions/${auction.id}`;
-  const invite = encodeURIComponent(`${auction.title} ${process.env.APP_URL ?? ""}${path}`);
+  const login = `/${lang}/login?next=${encodeURIComponent(path)}`;
   const upcoming = auction.published && auction.startsAt > new Date();
   const reminded = user && upcoming ? await isSubscribed(user.id, auction.id) : false;
   const [media, lots, category] = await Promise.all([listAuctionMedia(auction.id), listLots(auction.id, lang), auctionCategory(auction.id, lang)]);
@@ -53,21 +56,37 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
       <h1 className="mt-6 break-words font-display text-4xl">{auction.title}</h1>
       <p className="mt-2 text-muted">{date.format(auction.startsAt)} · {auction.location}</p>
       <div className="mt-3"><Countdown start={auction.startsAt.getTime()} end={auction.endsAt.getTime()} t={t} /></div>
-      {auction.published && (
+      {upcoming && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          {upcoming && (reminded ? <p className="font-semibold text-success">✓ {w.set}</p> : user ? (
+          {reminded ? (
+            <form className="flex flex-wrap items-center gap-3" action={async () => {
+              "use server";
+              const current = await getUser();
+              if (current) await unsubscribe(current.id, auction.id);
+              redirect(path);
+            }}>
+              <p className="font-semibold text-success">✓ {w.set}</p>
+              <button type="submit" className="nav-link">{w.stop}</button>
+            </form>
+          ) : user ? (
             <form action={async () => {
               "use server";
               const current = await getUser();
-              if (current) await subscribe(current.id, auction.id, lang);
+              if (current) {
+                await subscribe(current.id, auction.id, lang);
+                await planReminders();
+              }
               redirect(path);
             }}>
               <button type="submit" className="btn">{w.remind}</button>
             </form>
-          ) : <Link href={`/${lang}/login?next=${encodeURIComponent(path)}`} className="btn">{w.remind}</Link>)}
-          <a href={`https://wa.me/?text=${invite}`} target="_blank" rel="noreferrer" className="nav-link">{w.invite}</a>
-          <a href={`sms:?body=${invite}`} className="nav-link">{w.sms}</a>
+          ) : <Link href={login} className="btn">{w.remind}</Link>}
+          <p className="w-full text-sm text-muted">{w.note}</p>
         </div>
+      )}
+      {auction.published && (
+        <Share lang={lang} title={auction.title} url={`${(process.env.APP_URL ?? "").replace(/\/+$/, "")}${path}`}
+          loginHref={user ? null : login} canInvite={upcoming || auction.live} invite={inviteByEmail.bind(null, auction.id, lang)} />
       )}
       {broadcast && !user && (
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger p-4">

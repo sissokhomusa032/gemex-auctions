@@ -1,7 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { mailJob, planReminders, queueCancelled, queueScheduleChange } from "@/lib/mail-queue";
 import { getAuction, getAuctioneer, publishAuctions, removeAuctions, storeAuction, unpublishAuction } from "@/lib/auctions";
+import type { RowDataPacket } from "mysql2/promise";
+import { getPool } from "@/lib/db";
 import { isLocale } from "@/lib/i18n";
 import { categoryExists, getLot, removeLot, storeLot } from "@/lib/lots";
 import { findMedia, moveMedia, removeMedia, setPrimary } from "@/lib/media";
@@ -13,6 +17,13 @@ export type MediaAction = "primary" | "earlier" | "later" | "remove";
 
 const isId = (value: number) => Number.isSafeInteger(value) && value > 0;
 const log = (what: string, error: unknown) => console.error(`${what} failed:`, (error as { code?: string }).code);
+
+// True for an auction of this auctioneer that is now deleted.
+async function ownsDeleted(id: number, userId: number) {
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    "SELECT id FROM auctions WHERE id = ? AND created_by = ? AND deleted_at IS NOT NULL", [id, userId]);
+  return rows.length > 0;
+}
 
 // Every action checks the signed-in auctioneer again on the server.
 async function auctioneer(lang: string) {
@@ -26,9 +37,17 @@ export async function changeAuctions(action: "publish" | "delete", ids: number[]
   const user = await getAuctioneer();
   if (!user || !Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(isId)) return "failed";
   try {
-    if (action === "publish") return (await publishAuctions(ids, user.id)) ? "partial" : "done";
+    if (action === "publish") {
+      const left = await publishAuctions(ids, user.id);
+      after(() => mailJob(planReminders));
+      return left ? "partial" : "done";
+    }
     if (action === "delete") {
       await removeAuctions(ids, user.id);
+      // Only the auctioneer's own auctions, so subscribers of others are never told anything.
+      const owned: number[] = [];
+      for (const id of ids) if (await ownsDeleted(id, user.id)) owned.push(id);
+      after(() => mailJob(async () => { await queueCancelled(owned); await planReminders(); }));
       return "done";
     }
   } catch (error) {
@@ -43,6 +62,7 @@ export async function setPublished(id: number, published: boolean): Promise<Chan
   if (!user || !isId(id)) return "failed";
   try {
     await unpublishAuction(id, user.id);
+    after(() => mailJob(planReminders));
     return "done";
   } catch (error) {
     log("Unpublish", error);
@@ -64,8 +84,13 @@ export async function saveAuction(form: FormData): Promise<SaveResult> {
     return { error: "invalid" };
   }
   try {
-    if (id && !(await getAuction(id, user.id))) return { error: "invalid" };
-    return { id: await storeAuction({ ...values, startsAt }, user.id, id || undefined) };
+    const before = id ? await getAuction(id, user.id) : null;
+    if (id && !before) return { error: "invalid" };
+    const saved = await storeAuction({ ...values, startsAt }, user.id, id || undefined);
+    if (before && before.published && before.startsAt.getTime() !== startsAt.getTime()) {
+      after(() => mailJob(async () => { await queueScheduleChange(saved); await planReminders(); }));
+    }
+    return { id: saved };
   } catch (error) {
     log("Auction save", error);
     return { error: "server" };
