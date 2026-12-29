@@ -53,9 +53,11 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`/api/media/${auction.bannerId}`} alt={auction.title} className="aspect-[16/9] w-full rounded-3xl object-cover sm:aspect-[16/7]" />
       )}
-      <h1 className="mt-6 break-words font-display text-4xl">{auction.title}</h1>
-      <p className="mt-2 text-muted">{date.format(auction.startsAt)} · {auction.location}</p>
-      <div className="mt-3"><Countdown start={auction.startsAt.getTime()} end={auction.endsAt.getTime()} t={t} /></div>
+      <div className="mt-6 rounded-2xl border border-border border-t-4 border-t-primary bg-surface p-6 sm:p-8">
+      <h1 className="break-words font-display text-3xl leading-tight sm:text-5xl">{auction.title}</h1>
+      <p className="mt-3 font-semibold">{date.format(auction.startsAt)}</p>
+      <p className="text-muted">{auction.location}</p>
+      <div className="mt-4"><Countdown start={auction.startsAt.getTime()} end={auction.endsAt.getTime()} t={t} /></div>
       {upcoming && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {reminded ? (
@@ -84,6 +86,7 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
           <p className="w-full text-sm text-muted">{w.note}</p>
         </div>
       )}
+      </div>
       {auction.published && (
         <Share lang={lang} title={auction.title} url={`${(process.env.APP_URL ?? "").replace(/\/+$/, "")}${path}`}
           loginHref={user ? null : login} canInvite={upcoming || auction.live} invite={inviteByEmail.bind(null, auction.id, lang)} />
@@ -102,23 +105,24 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
       {user && <Ranking auctionId={auction.id} lang={lang} />}
       <Gallery items={media} title={auction.title} />
 
-      <h2 className="mt-12 font-display text-3xl">{d.lots.title} ({lots.length})</h2>
+      <h2 className="mt-14 border-b border-border pb-3 font-display text-3xl">{d.lots.title} ({lots.length})</h2>
       {lots.length === 0 && <p className="mt-4 rounded-2xl bg-surface p-8 text-center text-muted">{d.lots.empty}</p>}
       <ul className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {lots.map((lot) => (
+        {lots.map((lot, index) => (
           <li key={lot.id} className="overflow-hidden rounded-2xl border border-border transition hover:-translate-y-1 hover:shadow-xl">
             <Link href={`/${lang}/auctions/${auction.id}/lots/${lot.id}`} className="flex h-full flex-col">
-              <div className="aspect-square bg-surface">
+              <div className="relative aspect-[4/3] bg-surface">
+                <span className="absolute left-3 top-3 rounded-md bg-inverse px-2.5 py-1 text-sm font-bold text-on-inverse">#{index + 1}</span>
                 {lot.imageId && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`/api/media/${lot.imageId}`} alt="" loading="lazy" className="h-full w-full object-cover" />
                 )}
               </div>
-              <div className="space-y-2 p-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted">{lot.category}</p>
+              <div className="flex flex-1 flex-col gap-2 p-4">
+                <p className="text-sm text-muted">{lot.category}</p>
                 <h3 className="break-words font-display text-xl">{lot.name}</h3>
                 <p className="line-clamp-3 break-words text-sm text-muted">{lot.description}</p>
-                <p className="font-semibold text-primary-strong">{t.price}: {money.format(lot.startingPrice)}</p>
+                <p className="mt-auto border-t border-border pt-3 text-lg font-bold text-primary-strong">{t.price}: {money.format(lot.startingPrice)}</p>
               </div>
             </Link>
           </li>
