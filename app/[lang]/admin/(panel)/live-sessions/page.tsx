@@ -37,8 +37,8 @@ async function Sessions({ params, searchParams }: { params: Promise<{ lang: stri
     : <span className="erp-badge" style={{ color: "var(--warning)" }}>Paused</span>;
   const actions = (r: OngoingList["rows"][number]) => (
     <div className="erp-actions">
-      <Link href={`${base}/${r.id}`} className="erp-btn"><Icon name="view" className="size-4" />Preview</Link>
-      {r.status === "live" && <Link href={`/${lang}/auctions/${r.auction_id}?session=${r.id}`} className="erp-btn is-primary">Join Live</Link>}
+      <Link href={`${base}/${r.id}`} className="erp-icon" title="Preview" aria-label="Preview"><Icon name="view" className="size-4" /></Link>
+      {r.status === "live" && <Link href={`/${lang}/auctions/${r.auction_id}?session=${r.id}`} className="erp-icon is-danger" title="Join Live" aria-label="Join Live"><Icon name="live" className="size-4" /></Link>}
     </div>
   );
   const started = (v: string | null) => (v ? eastAfricaDate.format(new Date(v)) : "—");
@@ -90,27 +90,28 @@ async function Sessions({ params, searchParams }: { params: Promise<{ lang: stri
         </div>
       ) : (
         <>
-          <div className="erp-table-wrap">
+          <div className="erp-table-wrap is-fit">
             <table className="erp-table">
               <thead>
                 <tr>
-                  {["#", "Auction title", "Auctioneer", "Location", "Current lot", "Highest bid", "Accepted bids", "Viewers", "Status", "Started"].map((h) => <th key={h}>{h}</th>)}
-                  <th className="is-right">Actions</th>
+                  <th className="fit-no fit-md">#</th>
+                  <th className="fit-title">Auction title</th>
+                  <th className="fit-md">Auctioneer</th>
+                  <th className="fit-money fit-md">Highest bid</th>
+                  <th className="fit-num">Viewers</th>
+                  <th className="fit-status">Status</th>
+                  <th className="fit-act-2 is-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r, index) => (
                   <tr key={r.id}>
-                    <td className="is-narrow">{first + index + 1}</td>
-                    <td><div className="erp-name"><Link href={`${base}/${r.id}`}>{r.title}</Link></div></td>
-                    <td>{r.auctioneer}</td>
-                    <td>{r.location}</td>
-                    <td>{r.lot ?? "—"}</td>
-                    <td className="whitespace-nowrap tabular-nums">{formatTzs(r.highest_amount)}</td>
-                    <td className="tabular-nums">{r.bid_count}</td>
+                    <td className="is-narrow fit-md">{first + index + 1}</td>
+                    <td><div className="erp-name" title={r.title}><Link href={`${base}/${r.id}`}>{r.title}</Link></div></td>
+                    <td className="fit-md" title={r.auctioneer}>{r.auctioneer}</td>
+                    <td className="fit-md tabular-nums">{formatTzs(r.highest_amount)}</td>
                     <td className="tabular-nums">{r.viewers}</td>
                     <td>{badge(r)}</td>
-                    <td className="whitespace-nowrap">{started(r.started_at)}</td>
                     <td>{actions(r)}</td>
                   </tr>
                 ))}

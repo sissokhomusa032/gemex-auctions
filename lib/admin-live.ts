@@ -46,7 +46,10 @@ async function roomViewers(room: string): Promise<number[]> {
       const match = /^viewer-(\d+)$/.exec(p.identity);
       return match ? [Number(match[1])] : [];
     });
-  }, 5000).catch(() => []);
+  }, 5000).catch((error) => {
+    console.error("Reading LiveKit viewers failed:", (error as { code?: string }).code ?? (error as Error).message);
+    return [];
+  });
 }
 
 // Who is connected now: in the LiveKit room, or sending page heartbeats (which covers HLS viewers).

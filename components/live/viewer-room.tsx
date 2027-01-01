@@ -97,8 +97,8 @@ export function ViewerRoom({ auctionId, userId, lang, auction, autoJoin, t, r }:
   // Batched attendance heartbeat, used for accurate viewer counts and delivery mode switching.
   useEffect(() => {
     if (!sessionId || blocked) return;
+    // A hidden tab keeps reporting: the viewer can still hear the auction, so they still count.
     const send = () => {
-      if (document.visibilityState !== "visible") return;
       void fetch(`/api/live/${auctionId}/heartbeat`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sessionId, deliveryMode: hlsActive ? "hls" : "livekit" }),

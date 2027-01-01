@@ -58,6 +58,22 @@
 .erp-icon.is-ok { color: var(--success); }
 .erp-icon.is-danger { color: var(--danger); }
 
+/* one line per row and no sideways scroll: long text ends in an ellipsis, less important columns drop when narrow */
+.erp-table-wrap.is-fit { overflow: hidden; container-type: inline-size; }
+.is-fit .erp-table { table-layout: fixed; }
+.is-fit th, .is-fit td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.is-fit .erp-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.is-fit .fit-title { width: 28%; }
+.is-fit .fit-no { width: 48px; }
+.is-fit .fit-num { width: 84px; }
+.is-fit .fit-status { width: 112px; }
+.is-fit .fit-money { width: 140px; }
+.is-fit .fit-date { width: 190px; }
+.is-fit .fit-act-2 { width: 96px; }
+.is-fit .fit-act-4 { width: 162px; }
+@container (max-width: 900px) { .is-fit .fit-lg { display: none; } }
+@container (max-width: 640px) { .is-fit .fit-md { display: none; } }
+
 /* pagination */
 .erp-pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 13px; }
 .erp-pages > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

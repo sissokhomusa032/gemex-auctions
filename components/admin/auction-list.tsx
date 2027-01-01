@@ -197,7 +197,10 @@ export function AuctionList({ lang, rows, people, options, filters, total, sizes
         <Link className="erp-icon" href={`${base}/${row.id}/edit`} title="Edit" aria-label="Edit"><Icon name="edit" className="size-4" /></Link>
       )}
       {actionNames.filter((k) => can(k, row)).map((k) => (
-        <button key={k} type="button" className="erp-btn" onClick={() => setAsking({ action: k, ids: [row.id] })}>{k === "cancel" ? "Cancel" : label[k]}</button>
+        <button key={k} type="button" className={`erp-icon ${k === "publish" ? "is-ok" : k === "cancel" ? "is-danger" : ""}`} title={label[k]} aria-label={label[k]}
+          onClick={() => setAsking({ action: k, ids: [row.id] })}>
+          <Icon name={k === "publish" ? "check" : k === "cancel" ? "ban" : "power"} className="size-4" />
+        </button>
       ))}
     </div>
   );
@@ -278,25 +281,31 @@ export function AuctionList({ lang, rows, people, options, filters, total, sizes
         </div>
       ) : (
         <>
-          <div className="erp-table-wrap">
+          <div className="erp-table-wrap is-fit">
             <table className="erp-table">
               <thead>
                 <tr>
-                  {bulk && <th className="is-narrow" />}
-                  {["#", "Auction Title", "Assigned Auctioneer", "Location", "Scheduled", "Lots", "Status"].map((h) => <th key={h}>{h}</th>)}
-                  <th className="is-right">Actions</th>
+                  {bulk && <th className="fit-no" />}
+                  <th className="fit-no fit-md">#</th>
+                  <th className="fit-title">Auction Title</th>
+                  <th className="fit-md">Auctioneer</th>
+                  <th className="fit-lg">Location</th>
+                  <th className="fit-date fit-lg">Scheduled</th>
+                  <th className="fit-num fit-lg">Lots</th>
+                  <th className="fit-status">Status</th>
+                  <th className="fit-act-4 is-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row, index) => (
                   <tr key={row.id}>
                     {bulk && <td className="is-narrow">{tick(row)}</td>}
-                    <td className="is-narrow">{first + index + 1}</td>
-                    <td><div className="erp-name">{name(row)}</div></td>
-                    <td>{row.owner}</td>
-                    <td className="break-words">{row.location}</td>
-                    <td className="whitespace-nowrap">{row.date}</td>
-                    <td>{row.lots}</td>
+                    <td className="is-narrow fit-md">{first + index + 1}</td>
+                    <td><div className="erp-name" title={row.title}>{name(row)}</div></td>
+                    <td className="fit-md" title={row.owner}>{row.owner}</td>
+                    <td className="fit-lg" title={row.location}>{row.location}</td>
+                    <td className="fit-lg">{row.date}</td>
+                    <td className="fit-lg">{row.lots}</td>
                     <td>{badge(row)}</td>
                     <td>{rowActions(row)}</td>
                   </tr>
