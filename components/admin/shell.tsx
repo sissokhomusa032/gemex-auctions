@@ -39,6 +39,13 @@ export function AdminShell({ lang, name, children }: { lang: string; name: strin
   const pathname = usePathname();
   const base = `/${lang}/admin`;
   const current = items.find((i) => pathname === `${base}${i.path}`) ?? items[0];
+  const link = (i: (typeof items)[number]) => (
+    <Link key={i.label} href={`${base}${i.path}`} title={i.label} onClick={() => setOpen(false)} aria-current={current === i ? "page" : undefined}
+      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${current === i ? "bg-background text-primary-strong shadow-sm" : "hover:bg-on-inverse/10"}`}>
+      <span className="grid w-6 shrink-0 place-content-center"><Icon name={i.icon} /></span>
+      <span className={collapsed ? "lg:sr-only" : ""}>{i.label}</span>
+    </Link>
+  );
 
   return (
     <div className="-mx-5 -my-12 flex min-h-screen bg-surface">
@@ -50,18 +57,13 @@ export function AdminShell({ lang, name, children }: { lang: string; name: strin
         </div>
         <nav className="grid gap-1 py-3">
           <p className={`px-3 pb-1 text-xs font-bold uppercase tracking-wider opacity-60 ${collapsed ? "lg:sr-only" : ""}`}>Administration</p>
-          {items.map((i) => (
-            <Link key={i.label} href={`${base}${i.path}`} title={i.label} onClick={() => setOpen(false)} aria-current={current === i ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${current === i ? "bg-background text-primary-strong shadow-sm" : "hover:bg-on-inverse/10"}`}>
-              <span className="grid w-6 shrink-0 place-content-center"><Icon name={i.icon} /></span>
-              <span className={collapsed ? "lg:sr-only" : ""}>{i.label}</span>
-            </Link>
-          ))}
+          {items.filter((i) => i.path !== "/users").map(link)}
         </nav>
         <nav>
           {groups.map((group) => (
             <div key={group.title} className="grid gap-1 border-t border-on-inverse/15 py-3">
               <p className={`px-3 pb-1 text-xs font-bold uppercase tracking-wider opacity-60 ${collapsed ? "lg:sr-only" : ""}`}>{group.title}</p>
+              {group.title === "Account" && items.filter((i) => i.path === "/users").map(link)}
               {group.links.map((i) => (
                 <Link key={i.path} href={`/${lang}/auctioneer/${i.path}`} title={i.label} onClick={() => setOpen(false)}
                   className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition hover:bg-on-inverse/10">
