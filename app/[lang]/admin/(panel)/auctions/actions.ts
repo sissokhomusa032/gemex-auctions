@@ -16,7 +16,7 @@ const allowed: Record<AdminAction, State[]> = {
 export async function adminChange(action: AdminAction, ids: number[]) {
   const admin = await getAdmin();
   const result = { done: 0, skipped: 0 };
-  if (!admin || !Object.hasOwn(allowed, action) || !Array.isArray(ids) || ids.length > 100) return { done: 0, skipped: -1 };
+  if (!admin || !Object.hasOwn(allowed, action) || !Array.isArray(ids) || ids.length > 500) return { done: 0, skipped: -1 };
   const changed: number[] = [];
   for (const id of new Set(ids)) {
     if (!Number.isSafeInteger(id) || id < 1) continue;

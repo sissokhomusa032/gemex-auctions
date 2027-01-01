@@ -1,0 +1,12 @@
+/* More Filters panel and active filter chips for the admin auction list. */
+.erp-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; width: min(26rem, 100%); height: 100dvh; max-height: 100dvh; padding: 0; border: 0; border-left: 1px solid var(--border); background: var(--background); color: var(--foreground); box-shadow: -8px 0 24px color-mix(in srgb, var(--foreground) 18%, transparent); }
+.erp-drawer::backdrop { background: color-mix(in srgb, var(--foreground) 45%, transparent); }
+.erp-drawer form { display: flex; flex-direction: column; height: 100%; }
+.erp-drawer-head, .erp-drawer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+.erp-drawer-head { border-bottom: 1px solid var(--border); }
+.erp-drawer-foot { border-top: 1px solid var(--border); }
+.erp-drawer-body { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+.erp-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.erp-field .erp-input, .erp-field button.erp-input { width: 100%; font-weight: 400; }
+.erp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.erp-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--primary-strong); border-radius: 14px; background: var(--background); cursor: pointer; }

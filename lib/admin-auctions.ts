@@ -5,7 +5,8 @@ import { getPool } from "./db";
 
 export const STATES = ["draft", "published", "upcoming", "live", "completed", "cancelled"] as const;
 export type State = (typeof STATES)[number];
-export const PAGE_SIZE = 25;
+export const PAGE_SIZES = [50, 100, 250, 500];
+export const DEFAULT_PAGE_SIZE = 100;
 
 // Cancelled means soft deleted, which is how the app already cancels an auction.
 const session = (list: string) => `EXISTS (SELECT 1 FROM live_sessions s WHERE s.auction_id = a.id AND s.status IN (${list}) AND s.deleted_at IS NULL)`;
@@ -29,23 +30,31 @@ const toRow = (r: RowDataPacket) => ({
   bannerId: r.banner_id ? Number(r.banner_id) : null, lots: Number(r.lots),
 });
 
-export type Filters = { q: string; owner: number; status: string; from: string; to: string; sort: string; page: number };
+export type Filters = {
+  q: string; owner: number; status: string; from: string; to: string; location: string; category: number;
+  lots: string; banner: string; sort: string; page: number; size: number;
+};
 
 const sorts: Record<string, string> = {
   newest: "a.starts_at DESC", oldest: "a.starts_at ASC", created: "a.created_at DESC", title: "a.title ASC",
 };
 
-// A day in East Africa Time, or null if the text is not a date.
-const day = (text: string, time: string) => {
-  const date = new Date(`${text}T${time}+03:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
+// The start of a day in East Africa Time (plus some whole days), or null if the text is not a real date.
+const day = (text: string, add = 0) => {
+  const utc = new Date(`${text}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(utc.getTime()) || utc.toISOString().slice(0, 10) !== text) return null;
+  return new Date(utc.getTime() + add * 86_400_000 - 3 * 3_600_000);
 };
+
+const hasLot = "EXISTS (SELECT 1 FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL";
+const hasBanner = "EXISTS (SELECT 1 FROM media m WHERE m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL)";
+const likeText = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
 export async function listAdminAuctions(f: Filters) {
   const where: string[] = [];
   const values: (string | number | Date)[] = [];
   if (f.q) {
-    const like = `%${f.q.replace(/[\\%_]/g, "\\$&")}%`;
+    const like = likeText(f.q);
     where.push("(a.title LIKE ? OR u.full_name LIKE ? OR a.location LIKE ?)");
     values.push(like, like, like);
   }
@@ -53,20 +62,27 @@ export async function listAdminAuctions(f: Filters) {
   // Published includes the ones that are still upcoming.
   if (f.status === "published") where.push(`(${stateSql}) IN ('published','upcoming')`);
   else if ((STATES as readonly string[]).includes(f.status)) { where.push(`(${stateSql}) = ?`); values.push(f.status); }
-  const from = day(f.from, "00:00:00");
-  const to = day(f.to, "23:59:59");
+  // The scheduled date, not the creation date. Both chosen days are included.
+  const from = day(f.from);
+  const end = day(f.to, 1);
   if (from) { where.push("a.starts_at >= ?"); values.push(from); }
-  if (to) { where.push("a.starts_at <= ?"); values.push(to); }
+  if (end) { where.push("a.starts_at < ?"); values.push(end); }
+  if (f.location) { where.push("a.location LIKE ?"); values.push(likeText(f.location)); }
+  if (f.category) { where.push(`${hasLot} AND l.category_id = ?)`); values.push(f.category); }
+  if (f.lots === "with") where.push(`${hasLot})`);
+  if (f.lots === "without") where.push(`NOT ${hasLot})`);
+  if (f.banner === "with") where.push(hasBanner);
+  if (f.banner === "without") where.push(`NOT ${hasBanner}`);
   const filter = where.length ? ` WHERE ${where.join(" AND ")}` : "";
 
   const pool = getPool();
   const [count] = await pool.query<RowDataPacket[]>(
     `SELECT COUNT(*) AS total FROM auctions a JOIN users u ON u.id = a.created_by${filter}`, values);
   const total = Number(count[0].total);
-  const page = Math.min(Math.max(1, f.page), Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  const page = Math.min(Math.max(1, f.page), Math.max(1, Math.ceil(total / f.size)));
   const [rows] = await pool.query<RowDataPacket[]>(
     `${base}${filter} ORDER BY ${sorts[f.sort] ?? sorts.newest}, a.id DESC LIMIT ? OFFSET ?`,
-    [...values, PAGE_SIZE, (page - 1) * PAGE_SIZE]);
+    [...values, f.size, (page - 1) * f.size]);
   return { rows: rows.map(toRow), total, page };
 }
 
@@ -81,6 +97,18 @@ export async function countStates() {
 export async function listAuctioneers() {
   const rows = await queryRows("SELECT id, full_name FROM users WHERE role = 'auctioneer' AND deleted_at IS NULL ORDER BY full_name");
   return rows.map((r) => ({ id: Number(r.id), name: String(r.full_name) }));
+}
+
+// The choices offered in the More Filters panel.
+export async function listFilterOptions() {
+  const [locations, categories] = await Promise.all([
+    queryRows("SELECT DISTINCT location FROM auctions ORDER BY location LIMIT 200"),
+    queryRows("SELECT id, name_en FROM auction_categories WHERE deleted_at IS NULL ORDER BY name_en"),
+  ]);
+  return {
+    locations: locations.map((r) => String(r.location)),
+    categories: categories.map((r) => ({ id: Number(r.id), name: String(r.name_en) })),
+  };
 }
 
 export async function getAdminAuction(id: number) {
