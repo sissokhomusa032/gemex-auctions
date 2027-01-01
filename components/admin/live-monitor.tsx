@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Room, RoomEvent, Track, type RemoteTrack } from "livekit-client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Card, eastAfricaDate } from "@/components/admin/ui";
+import { eastAfricaDate } from "@/components/admin/ui";
+import { Icon } from "@/components/ui/icons";
+import "@/components/auctioneer/auction-table.css";
+import "./live-sessions.css";
 import { parseAuctionBroadcast } from "@/components/live/shared";
 import type { MonitorState } from "@/lib/admin-live";
 import { formatTzs } from "@/lib/money";
@@ -19,6 +22,17 @@ export function AutoRefresh() {
     return () => clearInterval(timer);
   }, [router]);
   return null;
+}
+
+// Rows-per-page choice for the sessions list.
+export function PageSize({ base, q, status, size, sizes }: { base: string; q: string; status: string; size: number; sizes: number[] }) {
+  const router = useRouter();
+  return (
+    <select aria-label="Rows per page" value={size} className="erp-page-btn"
+      onChange={(e) => router.push(`${base}?${new URLSearchParams({ q, status, size: e.target.value })}`)}>
+      {sizes.map((n) => <option key={n} value={n}>{n} / Page</option>)}
+    </select>
+  );
 }
 
 const date = (v: string | null) => {
@@ -37,23 +51,23 @@ const duration = (ms: number) => {
     .map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
 };
 const badge = (text: string, tone: string) => (
-  <span className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-bold uppercase ${tone}`}>{text}</span>
+  <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${tone}`}>{text}</span>
 );
 const statusTone = (status: string) => status === "live" ? "bg-danger text-on-primary"
   : status === "paused" ? "bg-warning-soft text-warning" : "bg-surface text-muted";
 
 function Table({ head, rows, empty }: { head: string[]; rows: ReactNode[][]; empty: string }) {
-  if (!rows.length) return <p className="text-sm text-muted">{empty}</p>;
+  if (!rows.length) return <div className="erp-empty"><p>{empty}</p></div>;
   return (
-    <div className="max-h-96 overflow-auto rounded-lg border border-border">
-      <table className="w-full whitespace-nowrap text-left text-sm">
-        <thead className="sticky top-0 bg-surface">
-          <tr>{head.map((h) => <th key={h} className="p-2.5 font-semibold">{h}</th>)}</tr>
+    <div className="erp-table-wrap live-scroll">
+      <table className="erp-table">
+        <thead>
+          <tr>{head.map((h) => <th key={h}>{h}</th>)}</tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-t border-border">
-              {row.map((cell, j) => <td key={j} className="p-2.5 align-top">{cell}</td>)}
+            <tr key={i}>
+              {row.map((cell, j) => <td key={j}>{cell}</td>)}
             </tr>
           ))}
         </tbody>
@@ -175,18 +189,19 @@ function Video({ sessionId, onStatus }: { sessionId: number; onStatus: (s: strin
   }
 
   return (
-    <Card title="Live broadcast (watch only)">
+    <section className="live-panel grid gap-3">
+      <h2 className="text-base font-bold">Live broadcast (watch only)</h2>
       <div className="overflow-hidden rounded-lg bg-inverse">
         <video ref={video} autoPlay playsInline muted controls onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
           className="aspect-video w-full bg-inverse object-contain" />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={`text-sm ${status === "Connected" ? "text-success" : "text-muted"}`}>LiveKit: {status}</span>
-        {muted && status === "Connected" && <button type="button" className="btn" onClick={() => void enableSound()}>Turn sound on</button>}
-        <button type="button" className="rounded-lg border border-border px-3 py-2 text-sm font-semibold" onClick={fullscreen}>Fullscreen</button>
+        {muted && status === "Connected" && <button type="button" className="erp-btn is-primary" onClick={() => void enableSound()}>Turn sound on</button>}
+        <button type="button" className="erp-btn" onClick={fullscreen}>Fullscreen</button>
         <span className="text-xs text-muted">Watch only · camera and microphone disabled</span>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -254,47 +269,47 @@ export function LiveMonitor({ lang, initial }: { lang: string; initial: MonitorS
   const joinHref = `/${lang}/auctions/${session.auctionId}?session=${session.id}`;
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-5">
+    <div className="erp-page">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="break-words font-display text-2xl">{session.title}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
             {badge(session.status === "live" ? "● Live" : session.status, statusTone(session.status))}
-            <span>{session.location}</span>
             <span>Auctioneer: {session.auctioneer}</span>
-            <span className="tabular-nums">{session.viewers} connected</span>
-            <span>{offline ? "Reconnecting data…" : "Updates live"}</span>
+            <span>{session.location}</span>
+            <span role="status">{offline ? "Reconnecting data…" : "Updates live"}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/${lang}/admin/live-sessions`} className="rounded-lg border border-border px-4 py-2.5 font-semibold">Back</Link>
-          {session.status === "live" && <Link href={joinHref} className="btn">Join Live (viewer)</Link>}
+          <Link href={`/${lang}/admin/live-sessions`} className="erp-btn">Back to Live Sessions</Link>
+          {session.status === "live" && <Link href={joinHref} className="erp-btn is-primary"><Icon name="live" className="size-4" />Join Live</Link>}
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:items-start">
+      <div className="erp-cards">
+        {[
+          ["Connected viewers", session.viewers],
+          ["Accepted bids (all lots)", state.bids.length >= 200 ? "200+" : state.bids.length],
+          ["Current highest bid", formatTzs(bidding.highest)],
+          ["Session duration", session.startedAt && end ? duration(elapsed) : "—"],
+        ].map(([label, value]) => (
+          <div key={label} className="erp-card live-stat">
+            <span className="erp-card-title">{label}</span>
+            <span className="erp-card-count">{value}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="live-main">
         {ongoing ? <Video sessionId={session.id} onStatus={setConnection} /> : (
-          <Card title="Broadcast">
+          <section className="live-panel">
+            <h2 className="live-heading">Broadcast</h2>
             <p className="text-sm text-muted">This session is {session.status}. The LiveKit broadcast is no longer available.</p>
-          </Card>
+          </section>
         )}
 
-        <div className="grid gap-5">
-          <Card title="Session information">
-            <dl className="grid gap-2 text-sm sm:grid-cols-2">
-              <div><dt className="text-xs text-muted">Status</dt><dd className="font-semibold uppercase">{session.status}</dd></div>
-              <div><dt className="text-xs text-muted">Actual start</dt><dd>{date(session.startedAt)}</dd></div>
-              <div><dt className="text-xs text-muted">Live duration</dt><dd className="tabular-nums">{session.startedAt && end ? duration(elapsed) : "—"}</dd></div>
-              <div><dt className="text-xs text-muted">Connected viewers</dt><dd className="tabular-nums">{session.viewers}</dd></div>
-              <div><dt className="text-xs text-muted">Connection</dt><dd>{ongoing ? connection : "Ended"}</dd></div>
-              <div><dt className="text-xs text-muted">Auctioneer</dt><dd>{session.auctioneer}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-muted">Auctioneer contact</dt><dd>{session.contact || "—"}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-muted">Location</dt><dd>{session.location}</dd></div>
-              <div className="sm:col-span-2"><dt className="text-xs text-muted">Description</dt><dd className="whitespace-pre-line text-muted">{session.description || "—"}</dd></div>
-            </dl>
-          </Card>
-
-          <Card title={lotTitle}>
+        <section className="live-panel">
+          <h2 className="live-heading break-words">{lotTitle}</h2>
             {!lot ? <p className="text-sm text-muted">No lot is being presented.</p> : (
               <div className="grid gap-3 text-sm">
                 {lot.media.length > 0 && (
@@ -320,44 +335,57 @@ export function LiveMonitor({ lang, initial }: { lang: string; initial: MonitorS
                 {lot.specifications && <p className="whitespace-pre-line break-words text-xs text-muted">{lot.specifications}</p>}
               </div>
             )}
-          </Card>
-        </div>
+        </section>
       </div>
 
-      <Card title={`Live bid history (${state.bids.length} newest accepted bids)`}>
+      <section className="live-section">
+        <h2 className="live-heading">Session information</h2>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div><dt className="text-xs text-muted">Actual start</dt><dd>{date(session.startedAt)}</dd></div>
+          <div><dt className="text-xs text-muted">Video connection</dt><dd>{ongoing ? connection : "Ended"}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-xs text-muted">Auctioneer contact</dt><dd className="break-all">{session.contact || "—"}</dd></div>
+          <div className="sm:col-span-2 lg:col-span-4"><dt className="text-xs text-muted">Description</dt><dd className="whitespace-pre-line break-words">{session.description || "—"}</dd></div>
+        </dl>
+      </section>
+
+      <section className="live-section">
+        <h2 className="live-heading">Bid history ({state.bids.length} newest accepted bids)</h2>
         <Table empty="No accepted bids yet." head={["Lot", "Bidder", "Amount", "Bid time", "Status"]}
           rows={state.bids.map((b) => [
             b.lot, b.name, <span key="a" className="font-bold tabular-nums">{formatTzs(b.amount)}</span>,
             <span key="t" className="tabular-nums">{clock(b.at)}</span>,
             badge(b.status, "bg-success-soft text-success"),
           ])} />
-      </Card>
+      </section>
 
-      <Card title={`Participants (${session.viewers} connected, ${state.people.length} attended)`}>
+      <section className="live-section">
+        <h2 className="live-heading">Participants ({session.viewers} connected, {state.people.length} attended)</h2>
         <Table empty="No participants have joined yet." head={["Name", "Role", "Contact", "Joined", "Connection", "Bids"]}
           rows={state.people.map((p) => [
             p.name, p.role, p.contact || "—", <span key="j" className="tabular-nums">{date(p.joinedAt)}</span>,
             badge(p.status, p.status === "Connected" ? "bg-success-soft text-success" : p.status === "Blocked" ? "bg-danger text-on-primary" : "bg-surface text-muted"),
             p.bids,
           ])} />
-      </Card>
+      </section>
 
-      <Card title="Auction lots and progress">
+      <section className="live-section">
+        <h2 className="live-heading">Auction progress</h2>
         <Table empty="No lots." head={["Lot", "Name", "Starting price", "Progress", "Current"]}
           rows={state.items.map((i) => [
             i.number, i.name, formatTzs(i.start),
             badge(i.progress, i.isCurrent ? "bg-primary/15 text-primary-strong" : "bg-surface text-muted"),
             i.isCurrent ? "Yes" : "",
           ])} />
-      </Card>
+      </section>
 
-      <Card title="Confirmed winners">
+      <section className="live-section">
+        <h2 className="live-heading">Confirmed winners</h2>
         <Table empty="No confirmed winners yet." head={["Lot", "Winner", "Winning bid", "Confirmed", "Follow-up"]}
           rows={state.winners.map((w) => [
             w.lot, w.name, <span key="a" className="font-bold tabular-nums">{formatTzs(w.amount)}</span>,
             date(w.confirmedAt), w.status,
           ])} />
-      </Card>
+      </section>
     </div>
   );
 }

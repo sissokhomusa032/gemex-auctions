@@ -1,0 +1,15 @@
+/* Extra rules for the admin Live Sessions pages. The base look comes from auction-table.css. */
+.erp-card.live-stat { cursor: default; }
+.erp-card.live-stat:hover { background: var(--background); }
+.erp-card .erp-card-count { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.live-panel { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); }
+.live-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1280px) { .live-main { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } }
+
+.live-heading { margin-bottom: 10px; font-size: 16px; font-weight: 700; }
+.live-section { min-width: 0; padding-top: 16px; border-top: 1px solid var(--border); }
+/* Monitoring tables stay visible on phones and scroll inside their own box. */
+.erp-table-wrap.live-scroll { display: block; max-height: 24rem; overflow: auto; }
+.live-scroll thead th { position: sticky; top: 0; }
+.live-scroll td { white-space: nowrap; }

@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { AutoRefresh } from "@/components/admin/live-monitor";
-import { Card, eastAfricaDate, field, loading } from "@/components/admin/ui";
+import { AutoRefresh, PageSize } from "@/components/admin/live-monitor";
+import { eastAfricaDate, loading } from "@/components/admin/ui";
+import { Icon } from "@/components/ui/icons";
 import { requireAdmin } from "@/lib/admin";
-import { ongoingSessions } from "@/lib/admin-live";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from "@/lib/admin-auctions";
+import { ongoingSessions, type OngoingList } from "@/lib/admin-live";
 import { formatTzs } from "@/lib/money";
+import "@/components/auctioneer/auction-table.css";
+import "@/components/admin/live-sessions.css";
 
-type Query = Promise<{ q?: string | string[]; status?: string | string[]; page?: string | string[] }>;
+type Query = Promise<{ q?: string | string[]; status?: string | string[]; page?: string | string[]; size?: string | string[] }>;
 const text = (v?: string | string[]) => (typeof v === "string" ? v : "");
 
 async function Sessions({ params, searchParams }: { params: Promise<{ lang: string }>; searchParams: Query }) {
@@ -17,92 +21,132 @@ async function Sessions({ params, searchParams }: { params: Promise<{ lang: stri
   const rawStatus = text(query.status);
   const status = rawStatus === "live" || rawStatus === "paused" ? rawStatus : "";
   const page = Math.min(10000, Math.max(1, Math.floor(Number(text(query.page))) || 1));
-  const { totals, rows, total, pages } = await ongoingSessions(q, status, page);
+  const size = PAGE_SIZES.includes(Number(text(query.size))) ? Number(text(query.size)) : DEFAULT_PAGE_SIZE;
+  const { totals, rows, total, pages } = await ongoingSessions(q, status, page, size);
   const base = `/${lang}/admin/live-sessions`;
-  const to = (n: number) => `${base}?${new URLSearchParams({ q, status, page: String(n) })}`;
+  const href = (change: { status?: string; page?: number }) =>
+    `${base}?${new URLSearchParams({ q, status: change.status ?? status, page: String(change.page ?? 1), size: String(size) })}`;
   const cards = [
-    ["Total ongoing sessions", totals.total],
-    ["Currently live", totals.live],
-    ["Paused", totals.paused],
-    ["Connected viewers", totals.viewers],
-  ];
+    ["", "Total ongoing", totals.total],
+    ["live", "Live", totals.live],
+    ["paused", "Paused", totals.paused],
+  ] as const;
+
+  const badge = (r: OngoingList["rows"][number]) => r.status === "live"
+    ? <span className="erp-badge" style={{ color: "var(--on-primary)", background: "var(--danger)" }}>● Live</span>
+    : <span className="erp-badge" style={{ color: "var(--warning)" }}>Paused</span>;
+  const actions = (r: OngoingList["rows"][number]) => (
+    <div className="erp-actions">
+      <Link href={`${base}/${r.id}`} className="erp-btn"><Icon name="view" className="size-4" />Preview</Link>
+      {r.status === "live" && <Link href={`/${lang}/auctions/${r.auction_id}?session=${r.id}`} className="erp-btn is-primary">Join Live</Link>}
+    </div>
+  );
+  const started = (v: string | null) => (v ? eastAfricaDate.format(new Date(v)) : "—");
+  const first = (page - 1) * size;
 
   return (
-    <div className="mx-auto grid max-w-7xl gap-5">
+    <div className="erp-page">
       <AutoRefresh />
       <div>
-        <h1 className="font-display text-2xl">Live sessions</h1>
-        <p className="text-sm text-muted">Ongoing auctions across all auctioneers · updates automatically</p>
+        <h1 className="font-display text-2xl">Live Sessions</h1>
+        <p className="text-sm text-muted">Monitor ongoing auctions across all auctioneers. This page updates automatically.</p>
       </div>
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {cards.map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-border bg-background p-4">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="font-display text-2xl tabular-nums">{Number(value)}</dd>
-          </div>
+
+      <div className="erp-cards">
+        {cards.map(([key, label, value]) => (
+          <Link key={label} href={href({ status: key })} aria-current={status === key ? "true" : undefined} className={`erp-card ${status === key ? "is-active" : ""}`}>
+            <span className="erp-card-title">{label}</span>
+            <span className="erp-card-count">{value}</span>
+          </Link>
         ))}
-      </dl>
-      <Card title="Ongoing live sessions">
-        <form className="flex flex-wrap gap-2" method="get">
-          <input name="q" defaultValue={q} placeholder="Auction, auctioneer or location" aria-label="Search" className={`${field} min-w-56 flex-1`} />
-          <select name="status" defaultValue={status} aria-label="Status" className={field}>
+        <div className="erp-card live-stat">
+          <span className="erp-card-title">Connected viewers</span>
+          <span className="erp-card-count">{totals.viewers}</span>
+        </div>
+      </div>
+
+      {/* The key resets the fields when a card or Clear changes the address. */}
+      <form key={`${q}|${status}`} className="erp-bar" method="get">
+        <input type="hidden" name="size" value={size} />
+        <div className="erp-bar-right">
+          <select name="status" defaultValue={status} aria-label="Status" className="erp-input">
             <option value="">All ongoing</option>
             <option value="live">Live</option>
             <option value="paused">Paused</option>
           </select>
-          <button type="submit" className="btn">Search</button>
-          {(q || status) && <Link href={base} className="rounded-lg border border-border px-4 py-3 font-semibold">Clear</Link>}
-        </form>
-        {!rows.length ? <p className="text-sm text-muted">No ongoing sessions match the current filters.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-left text-sm">
+          <div className="erp-search">
+            <Icon name="search" className="size-4" />
+            <input type="search" name="q" defaultValue={q} maxLength={100} placeholder="Auction, auctioneer or location" aria-label="Search sessions" className="erp-input" />
+          </div>
+          <button type="submit" className="erp-btn is-primary">Search</button>
+          {(q || status) && <Link href={base} className="erp-btn">Clear</Link>}
+        </div>
+      </form>
+
+      {!rows.length ? (
+        <div className="erp-empty">
+          <Icon name="live" className="size-10" />
+          <p>{q || status ? "No ongoing sessions match these filters." : "No auctions are live right now."}</p>
+        </div>
+      ) : (
+        <>
+          <div className="erp-table-wrap">
+            <table className="erp-table">
               <thead>
-                <tr>{["Auction", "Auctioneer", "Location", "Current lot", "Highest bid", "Bids", "Viewers", "Status", "Started", "Actions"].map((h) => (
-                  <th key={h} className="p-2.5 font-semibold">{h}</th>
-                ))}</tr>
+                <tr>
+                  {["#", "Auction title", "Auctioneer", "Location", "Current lot", "Highest bid", "Accepted bids", "Viewers", "Status", "Started"].map((h) => <th key={h}>{h}</th>)}
+                  <th className="is-right">Actions</th>
+                </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-border">
-                    <td className="p-2.5 font-semibold">{r.title}</td>
-                    <td className="p-2.5">{r.auctioneer}</td>
-                    <td className="p-2.5">{r.location}</td>
-                    <td className="p-2.5">{r.lot ?? "—"}</td>
-                    <td className="p-2.5 tabular-nums">{formatTzs(r.highest_amount)}</td>
-                    <td className="p-2.5 tabular-nums">{r.bid_count}</td>
-                    <td className="p-2.5 tabular-nums">{r.viewers}</td>
-                    <td className="p-2.5">
-                      {r.status === "live" ? (
-                        <span className="inline-flex items-center gap-1.5 font-bold uppercase text-danger" aria-label="Live">
-                          <span className="size-2 animate-pulse rounded-full bg-danger" aria-hidden="true" />Live
-                        </span>
-                      ) : (
-                        <span className="font-bold uppercase text-warning" aria-label="Paused">Paused</span>
-                      )}
-                    </td>
-                    <td className="p-2.5 tabular-nums">{r.started_at ? eastAfricaDate.format(new Date(r.started_at)) : "—"}</td>
-                    <td className="p-2.5">
-                      <div className="flex items-center gap-2">
-                        <Link href={`${base}/${r.id}`} className="rounded-lg border border-border px-3 py-2 font-semibold">Preview</Link>
-                        {r.status === "live" && <Link href={`/${lang}/auctions/${r.auction_id}?session=${r.id}`} className="btn">Join Live</Link>}
-                      </div>
-                    </td>
+                {rows.map((r, index) => (
+                  <tr key={r.id}>
+                    <td className="is-narrow">{first + index + 1}</td>
+                    <td><div className="erp-name"><Link href={`${base}/${r.id}`}>{r.title}</Link></div></td>
+                    <td>{r.auctioneer}</td>
+                    <td>{r.location}</td>
+                    <td>{r.lot ?? "—"}</td>
+                    <td className="whitespace-nowrap tabular-nums">{formatTzs(r.highest_amount)}</td>
+                    <td className="tabular-nums">{r.bid_count}</td>
+                    <td className="tabular-nums">{r.viewers}</td>
+                    <td>{badge(r)}</td>
+                    <td className="whitespace-nowrap">{started(r.started_at)}</td>
+                    <td>{actions(r)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
-          <span>{total} session{total === 1 ? "" : "s"} · Page {page} of {pages}</span>
-          {pages > 1 && (
-            <nav className="flex items-center gap-3">
-              {page > 1 && <Link href={to(page - 1)} className="rounded-lg border border-border px-3 py-1.5 font-semibold">Previous</Link>}
-              {page < pages && <Link href={to(page + 1)} className="rounded-lg border border-border px-3 py-1.5 font-semibold">Next</Link>}
-            </nav>
-          )}
+
+          <div className="erp-mobile">
+            {rows.map((r) => (
+              <div key={r.id} className="erp-mcard">
+                <div className="erp-mcard-top">
+                  <div className="erp-name"><Link href={`${base}/${r.id}`}>{r.title}</Link></div>
+                  {badge(r)}
+                </div>
+                <p className="break-words text-muted">{r.auctioneer} · {r.location} · Started {started(r.started_at)}</p>
+                <p className="break-words">{r.lot ?? "No current lot"} · {formatTzs(r.highest_amount)} · {r.bid_count} bids · {r.viewers} viewers</p>
+                {actions(r)}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="erp-pages">
+        <div>
+          {page > 1 ? <Link href={href({ page: page - 1 })} className="erp-page-btn content-center">Prev</Link> : <button type="button" className="erp-page-btn" disabled>Prev</button>}
+          {Array.from({ length: pages }, (_, i) => i + 1).filter((n) => Math.abs(n - page) <= 2).map((n) => (
+            <Link key={n} href={href({ page: n })} aria-current={n === page ? "page" : undefined} className="erp-page-btn content-center text-center">{n}</Link>
+          ))}
+          {page < pages ? <Link href={href({ page: page + 1 })} className="erp-page-btn content-center">Next</Link> : <button type="button" className="erp-page-btn" disabled>Next</button>}
         </div>
-      </Card>
+        <div className="text-muted">
+          <span>Total: {total} · Page {page}/{pages}</span>
+          <PageSize base={base} q={q} status={status} size={size} sizes={PAGE_SIZES} />
+        </div>
+      </div>
     </div>
   );
 }
