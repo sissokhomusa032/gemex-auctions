@@ -2,7 +2,9 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { createAccount, pendingToken, readPending, resendWait, sendCode, verifyCode } from "@/lib/accounts";
+import { sendWelcome } from "@/lib/email-account";
 import type { Dictionary } from "@/lib/i18n";
 import { isLocale } from "@/lib/i18n";
 import { createSession } from "@/lib/session";
@@ -60,6 +62,8 @@ export async function verify(_: State, form: FormData): Promise<State> {
 
   // The password was checked before the code was sent, so sign in and go back to the saved auction.
   const lang = langOf(form);
+  // Sent after the reply, so registration never waits for the mail server.
+  after(() => sendWelcome(id, lang));
   const saved = jar.get("return_to")?.value ?? "";
   let target = /^\/(en|sw|zh)\/auctions\/[a-z0-9\-]+$/i.test(saved) ? saved : `/${lang}/account`;
   try {

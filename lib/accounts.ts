@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import nodemailer from "nodemailer";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
+import { buildCodeEmail } from "./email-account";
 import { getDictionary } from "./i18n";
 import { describeError, logEmail, sendLogged } from "./mail-log";
 
@@ -118,8 +119,7 @@ async function deliverCode(userId: number, lang: string, reset: boolean): Promis
         from: { name: MAIL_FROM_NAME ?? "GemEx Auctions", address: MAIL_USERNAME },
         replyTo: MAIL_REPLY_TO,
         to: String(users[0].email),
-        subject: t.subject,
-        text: `${t.body}\n\n${code}\n\n${t.expiry}`,
+        ...buildCodeEmail({ lang, subject: t.subject, body: t.body, expiry: t.expiry, code }),
       });
     return "sent";
   } catch (error) {

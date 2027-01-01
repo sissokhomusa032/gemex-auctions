@@ -1,5 +1,6 @@
 import "server-only";
 import type { Win } from "./winners";
+import { BLUE, button, DEEP, escape, layout, LINE, MUTED, NAVY, RED, SANS, SERIF, TINT } from "./email-layout";
 
 export type MailType = "r3" | "r1" | "live" | "changed" | "cancelled" | "winner" | "invite" | "stopped" | "new";
 export type Lang = "en" | "sw" | "zh";
@@ -68,17 +69,13 @@ export const words: Record<Lang, Words> = {
   },
 };
 
-const escape = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const zone = "Africa/Dar_es_Salaam";
 export const formatDate = (value: Date, lang: Lang) =>
   new Intl.DateTimeFormat(lang, { dateStyle: "full", timeStyle: "short", timeZone: zone }).format(value);
 const day = (value: Date, lang: Lang) => new Intl.DateTimeFormat(lang, { dateStyle: "full", timeZone: zone }).format(value);
 const clock = (value: Date, lang: Lang) => new Intl.DateTimeFormat(lang, { timeStyle: "short", timeZone: zone }).format(value);
 
-// The site's own colours.
-const NAVY = "#1f3a4d", BLUE = "#2f6f99", DEEP = "#001e30", MUTED = "#4f6272", LINE = "#dbe7ee", TINT = "#f2f7fa", RED = "#b3261e";
-const SERIF = "Marcellus,Georgia,'Times New Roman','Songti SC',serif";
-const SANS = "Manrope,Arial,Helvetica,'PingFang SC','Microsoft YaHei',sans-serif";
+// Colours, header and footer live in email-layout, shared by every email.
 
 // Email-safe building blocks: tables and inline styles, so Gmail and Outlook show the same thing.
 const table = (inner: string, style = "") =>
@@ -92,9 +89,6 @@ const facts = (items: [string, string][], struck = false) => table(items.map(([n
   `<tr><td width="34%" valign="top" style="padding:11px 0;border-bottom:1px solid ${LINE};font:13px/1.5 ${SANS};color:${MUTED}">${escape(name)}</td>` +
   `<td valign="top" style="padding:11px 0;border-bottom:1px solid ${LINE};font:bold 14px/1.5 ${SANS};color:${struck ? MUTED : NAVY};${struck ? "text-decoration:line-through;" : ""}">${escape(value)}</td></tr>`).join(""),
   `border-top:1px solid ${LINE}`);
-const button = (url: string, text: string, color: string) =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td align="center" bgcolor="${color}" style="background:${color};border-radius:3px;padding:15px 34px">` +
-  `<a href="${escape(url)}" style="font:bold 15px/1.2 ${SANS};color:#ffffff;text-decoration:none;display:inline-block">${escape(text)}</a></td></tr></table>`;
 const picture = (src: string, alt: string, width: number) =>
   `<img src="${escape(src)}" alt="${escape(alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;border:0">`;
 
@@ -159,23 +153,7 @@ export function buildEmail(input: {
     content = banner + gap(32) + intro() + gap(24) + row(facts(when)) + gap(28) + row(button(input.url, copy.button, action));
   }
 
-  const preheader = `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escape(body)}</div>`;
-  const header = `<tr><td class="pad" style="padding:22px 40px;border-bottom:1px solid ${LINE}">` +
-    `<img src="${escape(input.base)}/api/brand/logo" width="111" height="48" alt="GemEx Auctions" style="display:block;border:0;font:bold 20px ${SANS};color:${NAVY}"></td></tr>`;
-  const footer = `<tr><td class="pad" bgcolor="${TINT}" style="background:${TINT};border-top:1px solid ${LINE};padding:24px 40px;font:12px/1.7 ${SANS};color:${MUTED}">` +
-    `<a href="${escape(`${input.base}/${lang}`)}" style="color:${NAVY};font-weight:bold;text-decoration:none">GemEx Auctions</a><br>${escape(why)}` +
-    (input.stopUrl ? `<br><a href="${escape(input.stopUrl)}" style="color:${BLUE};text-decoration:underline">${escape(t.stop)}</a>` : "") + `</td></tr>`;
-
-  const html = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<meta name="color-scheme" content="light"><title>${escape(subject)}</title>` +
-    `<style>@media (max-width:620px){.wrap{width:100%!important}.pad{padding-left:22px!important;padding-right:22px!important}.title{font-size:26px!important}}</style>` +
-    `<!--[if mso]><style>table,td,p,a,strong{font-family:Arial,sans-serif!important}h1,h2,.title{font-family:Georgia,serif!important}</style><![endif]--></head>` +
-    `<body style="margin:0;padding:0;background:#e9eef1">${preheader}` +
-    table(`<tr><td align="center" style="padding:24px 10px">` +
-      `<!--[if mso]><table role="presentation" width="600" align="center"><tr><td><![endif]-->` +
-      `<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-collapse:collapse;text-align:left">` +
-      header + content + gap(36) + footer + `</table><!--[if mso]></td></tr></table><![endif]--></td></tr>`) +
-    `</body></html>`;
+  const html = layout({ base: input.base, lang, why, stopUrl: input.stopUrl, stopLabel: t.stop, subject, preheader: body, content });
 
   const line = ([key, value]: [string, string]) => `${key}: ${value}`;
   const details = win
