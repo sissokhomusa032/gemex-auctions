@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import type { RowDataPacket } from "mysql2/promise";
 import { Panel } from "@/components/auctioneer/widgets";
+import { ChangePassword } from "@/components/auth/change-password";
 import { getAuctioneer } from "@/lib/auctions";
 import { getPool } from "@/lib/db";
 import { getDictionary } from "@/lib/i18n";
@@ -41,6 +42,7 @@ async function Profile({ lang }: { lang: string }) {
         </div>
       </section>
 
+      <ChangePassword lang={lang} />
       <Panel title={t.history}>
         <div className="mb-3 flex flex-wrap gap-2 text-sm font-semibold">
           <span className="rounded-md bg-success/10 px-3 py-1 text-success">{t.ok}: {ok}</span>

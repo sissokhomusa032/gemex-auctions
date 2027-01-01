@@ -13,7 +13,7 @@ export const cookieOptions = {
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: DAYS * 86400,
 };
 
-async function passwordMatches(password: string, stored: string) {
+export async function passwordMatches(password: string, stored: string) {
   const [, salt = "00", hash = ""] = stored.split(":");
   const actual = (await promisify(scrypt)(password, Buffer.from(salt, "hex"), 64)) as Buffer;
   const expected = Buffer.from(hash, "hex");

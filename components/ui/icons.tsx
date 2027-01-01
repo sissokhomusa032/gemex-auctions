@@ -20,10 +20,22 @@ const paths = {
   sheet: "M4 3h16v18H4zM4 9h16M4 15h16M10 9v12",
   search: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 21 21",
   bulk: "m3 7 2 2 3-4M3 17l2 2 3-4M12 6h9M12 12h9M12 18h9",
+  power: "M12 3v9M6.5 6.5a8 8 0 1 0 11 0",
+  key: "M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8M11 12l9-9M17 6l3 3",
 };
 
 export type IconName = keyof typeof paths;
 
+export function PasswordEye({ show, label, toggle }: { show: boolean; label: string; toggle: () => void }) {
+  return (
+    <button type="button" onClick={toggle} aria-label={label} title={label} className="absolute inset-y-0 right-0 px-3 text-muted hover:text-primary-strong">
+      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+        <path d={paths.view} />
+        {show && <path d="M4 4l16 16" />}
+      </svg>
+    </button>
+  );
+}
 export function Icon({ name, className = "size-5" }: { name: IconName; className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

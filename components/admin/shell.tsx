@@ -9,7 +9,7 @@ import { Icon, type IconName } from "@/components/ui/icons";
 // Same look as the auctioneer dashboard. Every admin menu item has its own address.
 const items: { path: string; label: string; icon: IconName }[] = [
   { path: "", label: "Dashboard", icon: "home" },
-  { path: "/auctioneers", label: "Auctioneers", icon: "attendees" },
+  { path: "/users", label: "User Management", icon: "attendees" },
   { path: "/auctions", label: "Auctions", icon: "auctions" },
   { path: "/winners", label: "Winners", icon: "check" },
   { path: "/analytics", label: "Analytics", icon: "analytics" },
@@ -82,6 +82,7 @@ export function AdminShell({ lang, name, children }: { lang: string; name: strin
             <summary className="cursor-pointer list-none rounded-lg bg-primary-strong px-3.5 py-2 font-semibold text-on-primary">{name.charAt(0).toUpperCase()}</summary>
             <div className="absolute right-0 z-20 mt-2 w-48 rounded-xl border border-border bg-background p-2 shadow-xl">
               <p className="truncate px-3 py-2">{name}</p>
+              <Link href={`/${lang}/auctioneer/account`} className="block rounded-lg px-3 py-2 hover:bg-surface">My profile</Link>
               <button type="button" className="w-full rounded-lg px-3 py-2 text-left hover:bg-surface"
                 onClick={() => logout().then(() => { router.replace(`/${lang}`); router.refresh(); })}>Log out</button>
             </div>

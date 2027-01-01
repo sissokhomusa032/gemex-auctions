@@ -68,9 +68,10 @@ export function RegisterForm({ t, lang }: Props) {
                 type={name === "password" && show ? "text" : type}
                 autoComplete={auto}
                 inputMode={name === "phone" ? "numeric" : undefined}
-                placeholder={name === "phone" ? "0756345282" : undefined}
+                maxLength={name === "phone" ? 10 : undefined}
+                placeholder={name === "phone" ? "0756345282" : name === "email" ? "name@example.com" : undefined}
                 value={values[name]}
-                onChange={(e) => setValues({ ...values, [name]: e.target.value })}
+                onChange={(e) => setValues({ ...values, [name]: name === "phone" ? e.target.value.replace(/\D/g, "") : e.target.value })}
                 onBlur={() => setTouched({ ...touched, [name]: true })}
                 aria-invalid={wrong || undefined}
                 className={`field transition ${name === "password" ? "pr-12" : ""} ${wrong ? "!border-danger" : ""} ${valid(name) ? "!border-success" : ""}`}

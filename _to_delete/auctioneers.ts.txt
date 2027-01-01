@@ -59,23 +59,32 @@ export async function updateAuctioneer(id: number, a: AuctioneerInput, adminId: 
   }
 }
 
-// Soft delete. An auctioneer with an open live room is skipped. Returns how many changed.
-export async function deactivateAuctioneers(ids: number[], adminId: number) {
+async function close(set: string, where: string, ids: number[], adminId: number) {
   const pool = getPool();
   const [result] = await pool.query<ResultSetHeader>(
-    `UPDATE users SET deleted_at = UTC_TIMESTAMP(), deleted_by = ?, updated_by = ?
-     WHERE id IN (?) AND role = 'auctioneer' AND deleted_at IS NULL
+    `UPDATE users SET ${set}, deleted_by = ?, updated_by = ?
+     WHERE id IN (?) AND role = 'auctioneer' ${where}
      AND NOT EXISTS (SELECT 1 FROM auctions a JOIN live_sessions s ON s.auction_id = a.id
        WHERE a.created_by = users.id AND s.status IN ('ready','live','paused') AND s.deleted_at IS NULL)`,
     [adminId, adminId, ids]);
   await pool.query(
     `UPDATE sessions s JOIN users u ON u.id = s.user_id SET s.deleted_at = UTC_TIMESTAMP(), s.deleted_by = ?
-     WHERE u.id IN (?) AND u.role = 'auctioneer' AND u.deleted_at IS NOT NULL AND s.deleted_at IS NULL`,
+     WHERE u.id IN (?) AND u.role IN ('auctioneer', 'removed') AND u.deleted_at IS NOT NULL AND s.deleted_at IS NULL`,
     [adminId, ids]);
   return result.affectedRows;
 }
 
-export async function restoreAuctioneers(ids: number[], adminId: number) {
+export const deactivateAuctioneers = (ids: number[], adminId: number) =>
+  close("deleted_at = UTC_TIMESTAMP()", "AND deleted_at IS NULL", ids, adminId);
+export const deleteAuctioneers = (ids: number[], adminId: number) =>
+  close("role = 'removed', deleted_at = COALESCE(deleted_at, UTC_TIMESTAMP())", "", ids, adminId);
+export async function verifyAuctioneers(ids: number[], adminId: number) {
+  const [result] = await getPool().query<ResultSetHeader>(
+    "UPDATE users SET email_verified_at = UTC_TIMESTAMP(), updated_by = ? WHERE id IN (?) AND role = 'auctioneer' AND deleted_at IS NULL AND email_verified_at IS NULL",
+    [adminId, ids]);
+  return result.affectedRows;
+}
+export async function activateAuctioneers(ids: number[], adminId: number) {
   const [result] = await getPool().query<ResultSetHeader>(
     "UPDATE users SET deleted_at = NULL, deleted_by = NULL, updated_by = ? WHERE id IN (?) AND role = 'auctioneer' AND deleted_at IS NOT NULL",
     [adminId, ids]);

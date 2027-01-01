@@ -37,7 +37,7 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, live
   const adminBase = `/${lang}/admin`;
   if (admin) groups.splice(1, 0, { title: "Administration", items: [
     { label: "Admin dashboard", icon: "home", href: adminBase },
-    { label: "Auctioneers", icon: "attendees", href: `${adminBase}/auctioneers` },
+    { label: "User Management", icon: "attendees", href: `${adminBase}/users` },
     { label: "All auction rooms", icon: "live", href: `${adminBase}/auctions` },
     { label: "All winners", icon: "check", href: `${adminBase}/winners` },
     { label: "Site analytics", icon: "analytics", href: `${adminBase}/analytics` },

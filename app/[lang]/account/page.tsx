@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { ChangePassword } from "@/components/auth/change-password";
 import { getAuctioneer } from "@/lib/auctions";
 import { Suspense } from "react";
 import { getDictionary } from "@/lib/i18n";
@@ -19,6 +20,7 @@ async function Account({ lang }: { lang: string }) {
   return (
     <>
       <h1 className="font-display text-3xl">{user.name}</h1>
+      <div className="mt-6"><ChangePassword lang={lang} /></div>
       <h2 className="mb-3 mt-8 text-lg font-semibold">{t.history}</h2>
       <ul className="divide-y divide-border rounded-xl border border-border">
         {rows.map((row) => (

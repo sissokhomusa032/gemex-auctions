@@ -8,7 +8,7 @@ async function Dashboard({ params }: { params: Promise<{ lang: string }> }) {
   await requireAdmin(lang);
   const [totals] = await queryRows(
     `SELECT
-       (SELECT COUNT(*) FROM users WHERE role = 'auctioneer' AND deleted_at IS NULL) AS auctioneers,
+       (SELECT COUNT(*) FROM users WHERE role <> 'removed' AND deleted_at IS NULL) AS users,
        (SELECT COUNT(*) FROM auctions WHERE deleted_at IS NULL) AS auctions,
        (SELECT COUNT(*) FROM live_sessions WHERE status IN ('ready','live','paused') AND deleted_at IS NULL) AS open_rooms,
        (SELECT COUNT(*) FROM live_lot_results WHERE deleted_at IS NULL) AS winners`);
@@ -16,7 +16,7 @@ async function Dashboard({ params }: { params: Promise<{ lang: string }> }) {
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-2 gap-3 lg:grid-cols-4">
       {([
-        ["Auctioneers", totals.auctioneers, "auctioneers"],
+        ["Users", totals.users, "users"],
         ["Auctions", totals.auctions, "auctions"],
         ["Open rooms", totals.open_rooms, "auctions"],
         ["Winners", totals.winners, "winners"],

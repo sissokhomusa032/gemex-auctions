@@ -1,7 +1,7 @@
 "use server";
 
 import { getAdmin } from "@/lib/admin";
-import { createAuctioneer, deactivateAuctioneers, restoreAuctioneers, updateAuctioneer } from "@/lib/auctioneers";
+import { activateAuctioneers, createAuctioneer, deactivateAuctioneers, deleteAuctioneers, updateAuctioneer, verifyAuctioneers } from "@/lib/auctioneers";
 import { clean, isValid, type Field } from "@/lib/validation";
 
 export type SaveAuctioneer = "ok" | "exists" | "missing" | "server" | Field;
@@ -29,12 +29,14 @@ export async function saveAuctioneer(id: number, form: FormData): Promise<SaveAu
   }
 }
 
-export async function changeAuctioneers(action: "deactivate" | "restore", ids: number[]): Promise<AuctioneerChange> {
+export type AuctioneerAction = "activate" | "deactivate" | "verify" | "delete";
+const changes = { activate: activateAuctioneers, deactivate: deactivateAuctioneers, verify: verifyAuctioneers, delete: deleteAuctioneers };
+
+export async function changeAuctioneers(action: AuctioneerAction, ids: number[]): Promise<AuctioneerChange> {
   const admin = await getAdmin();
-  if (!admin || !Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(isId)) return "failed";
+  if (!admin || !Object.hasOwn(changes, action) || !Array.isArray(ids) || !ids.length || ids.length > 1000 || !ids.every(isId)) return "failed";
   try {
-    if (action === "deactivate") return (await deactivateAuctioneers(ids, admin.id)) < ids.length ? "partial" : "done";
-    if (action === "restore") return (await restoreAuctioneers(ids, admin.id)) < ids.length ? "partial" : "done";
+    return (await changes[action](ids, admin.id)) < ids.length ? "partial" : "done";
   } catch (error) {
     log("Auctioneer change", error);
   }
