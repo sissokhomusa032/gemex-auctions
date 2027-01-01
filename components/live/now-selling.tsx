@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useBidSound } from "@/lib/bid-sound";
 import { bidAction } from "@/app/[lang]/bid-actions";
 import { BidDialog } from "@/components/live/bid-dialog";
 import { button, clock, lotLabel, Modal, money, pill, plain, primary, type Stage } from "@/components/live/shared";
@@ -18,6 +19,7 @@ export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { lot, bidding } = stage;
+  useBidSound(bidding?.roundId, bidding?.count);
 
   if (!lot || !bidding) {
     return <section aria-live="polite" className="rounded-lg border border-dashed border-border p-6 text-center text-muted">{r.noLot}</section>;
