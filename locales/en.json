@@ -13,21 +13,21 @@
     "termsLink": "Terms", "privacyLink": "Privacy",
     "verifyTitle": "Verify your email", "verifyText": "Enter the 6-digit code we sent to your email.", "code": "Code", "verify": "Verify", "resend": "Send a new code",
     "resendIn": "Send a new code in",
-    "goLogin": "Log in",
+    "goLogin": "Log in", "haveAccount": "Already have an account?",
     "show": "Show password", "hide": "Hide password",
     "rules": { "length": "At least 8 characters", "upper": "One capital letter", "lower": "One small letter", "number": "One number", "symbol": "One symbol, such as @ or #" },
     "sent": "A new code was sent.", "verified": "Your email is verified.",
     "errors": {
-      "name": "Enter your full name.", "phone": "Enter a valid phone number.", "email": "Enter a valid email address.", "nida": "NIDA must have 20 digits.", "password": "Your password does not meet the requirements.", "consent": "Tick both boxes.",
+      "name": "Enter your full name.", "phone": "Enter 10 digits starting with 0, for example 0756345282.", "email": "Enter a valid email address.", "nida": "NIDA must have 20 digits.", "password": "Your password does not meet the requirements.", "consent": "Tick both boxes.",
       "tooMany": "Too many new accounts. Try again later.", "exists": "An account with these details already exists.", "server": "We could not create the account. Try again.", "session": "Your verification session ended.",
       "wrong": "Wrong code.", "expired": "This code is no longer valid. Ask for a new one.", "wait": "Please wait for the countdown to finish.", "mail": "The email could not be sent. Try again."
     }
   },
   "account": {
-    "forgot": "Forgot password?", "loginTitle": "Welcome back", "email": "Email address", "password": "Password", "show": "Show password", "signIn": "Log in", "create": "Create an account",
+    "forgot": "Forgot password?", "loginTitle": "Welcome back", "email": "Email address", "password": "Password", "show": "Show password", "signIn": "Log in", "identifier": "Email or Phone Number", "identifierHint": "Enter your email or phone number", "noAccount": "Don't have an account?",
     "history": "Recent logins", "ok": "Successful", "failed": "Failed",
     "location": { "granted": "Location shared", "denied": "Location denied", "unavailable": "Location unavailable", "not_answered": "Location not answered" },
-    "errors": { "invalid": "Wrong email or password.", "limit": "Too many tries. Wait 15 minutes.", "server": "We could not log you in. Try again." }
+    "errors": { "invalid": "Wrong email, phone number or password.", "identifier": "Enter an email address or a 10-digit phone number starting with 0.", "limit": "Too many tries. Wait 15 minutes.", "server": "We could not log you in. Try again." }
   },
   "table": { "goLive": "Go Live", "search": "Search auctions", "all": "All statuses", "status": "Status", "lots": "Auction lots", "actions": "Actions", "bulk": "Bulk actions", "publish": "Approve and publish", "delete": "Delete", "selected": "selected.", "selectAll": "Select all", "print": "Print", "preview": "Preview", "edit": "Edit", "manage": "Manage lots", "allAuctions": "Total auctions", "selectMatching": "Select all matching filters", "clearSelection": "Clear selection", "ticked": "Records ticked on the pages you visited", "onlyDrafts": "Only drafts can be approved.", "partial": "Some auctions were not published. Each needs a banner and a photo on every lot.", "confirmDelete": "Delete the chosen auctions?", "confirmPublish": "Publish the chosen auctions?", "cancel": "Cancel", "close": "Close", "prev": "Prev", "next": "Next", "total": "Total", "page": "Page", "perPage": "Rows per page", "noMatch": "No auctions match your search.", "done": "Done.", "failed": "It did not work. Try again." },
   "reset": {

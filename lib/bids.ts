@@ -58,7 +58,6 @@ export const nextDecimal = (top: string | null, start: string, step: string): st
 
 // Column/table names come from a fixed pair, never from the request.
 const column = (item: ItemRef) => (item.source === "manual" ? "manual_lot_id" : "lot_id");
-const tableOf = (item: ItemRef) => (item.source === "manual" ? "live_manual_lots" : "auction_lots");
 const iso = (value: Date | string | number | null | undefined) =>
   value ? new Date(value).toISOString() : new Date().toISOString();
 

@@ -1,5 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2/promise";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { getPool } from "./db";
 import { getUser } from "./session";
 
@@ -13,3 +15,14 @@ export async function getAdmin() {
   const user = await getUser();
   return user && (await isAdmin(user.id)) ? user : null;
 }
+
+// For admin pages: anyone else is sent to log in, then back to the same page.
+export async function requireAdmin(lang: string, path = "") {
+  await connection();
+  const admin = await getAdmin();
+  if (!admin) redirect(`/${lang}/login?next=/${lang}/admin${path}`);
+  return admin;
+}
+
+export const queryRows = async (sql: string, values: (string | number)[] = []) =>
+  (await getPool().execute<RowDataPacket[]>(sql, values))[0];

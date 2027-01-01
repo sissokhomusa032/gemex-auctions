@@ -1,5 +1,5 @@
 import "server-only";
-import { createCipheriv, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import nodemailer from "nodemailer";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
@@ -7,6 +7,7 @@ import { getPool } from "./db";
 import { buildCodeEmail } from "./email-account";
 import { getDictionary } from "./i18n";
 import { describeError, logEmail, sendLogged } from "./mail-log";
+import { phoneVariants } from "./validation";
 
 export const TERMS_VERSION = "draft-1";
 
@@ -17,7 +18,28 @@ const key = () => {
 };
 const hmac = (value: string) => createHmac("sha256", key()).update(value).digest("hex");
 
-function encrypt(value: string) {
+export const nidaHash = hmac;
+
+export function decryptNida(value: string | null) {
+  if (!value) return "";
+  try {
+    const data = Buffer.from(value, "base64");
+    const decipher = createDecipheriv("aes-256-gcm", key(), data.subarray(0, 12));
+    decipher.setAuthTag(data.subarray(12, 28));
+    return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
+// True when another account already uses this number, in any spelling.
+export async function phoneTaken(phone: string, exceptId = 0) {
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    "SELECT id FROM users WHERE phone IN (?, ?, ?) AND id <> ? LIMIT 1", [...phoneVariants(phone), exceptId]);
+  return rows.length > 0;
+}
+
+export function encryptNida(value: string) {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key(), iv);
   const data = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
@@ -38,12 +60,13 @@ export async function createAccount(a: NewAccount): Promise<number | "exists" | 
   const [recent] = await getPool().execute<RowDataPacket[]>(
     "SELECT COUNT(*) AS total FROM terms_acceptances WHERE ip_address = ? AND accepted_at > UTC_TIMESTAMP() - INTERVAL 1 HOUR", [a.ip]);
   if (Number(recent[0].total) >= 5) return "limit";
+  if (await phoneTaken(a.phone)) return "exists";
   const db = await getPool().getConnection();
   try {
     await db.beginTransaction();
     const [user] = await db.execute<ResultSetHeader>(
       "INSERT INTO users (full_name, phone, email, nida_encrypted, nida_hash, password_hash) VALUES (?, ?, ?, ?, ?, ?)",
-      [a.name, a.phone, a.email, encrypt(a.nida), hmac(a.nida), passwordHash],
+      [a.name, a.phone, a.email, encryptNida(a.nida), nidaHash(a.nida), passwordHash],
     );
     await db.execute(
       "INSERT INTO terms_acceptances (user_id, terms_version, accepted_at, ip_address, created_by) VALUES (?, ?, UTC_TIMESTAMP(), ?, ?)",

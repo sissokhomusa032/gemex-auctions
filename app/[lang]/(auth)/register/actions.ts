@@ -8,7 +8,7 @@ import { sendWelcome } from "@/lib/email-account";
 import type { Dictionary } from "@/lib/i18n";
 import { isLocale } from "@/lib/i18n";
 import { createSession } from "@/lib/session";
-import { clean, isValid, type Field } from "@/lib/validation";
+import { clean, isValid, safeNext, type Field } from "@/lib/validation";
 
 export type State = {
   error?: keyof Dictionary["auth"]["errors"];
@@ -29,7 +29,7 @@ export async function register(_: State, form: FormData): Promise<State> {
   const fail = (error: State["error"]) => ({ error, values });
 
   const all = { ...values, password };
-  const bad = (Object.keys(isValid) as Field[]).find((name) => !isValid[name](all[name]));
+  const bad = (["name", "phone", "email", "nida", "password"] as Field[]).find((name) => !isValid[name](all[name]));
   if (bad) return fail(bad);
   if (form.get("terms") !== "on" || form.get("truth") !== "on") return fail("consent");
 
@@ -43,6 +43,9 @@ export async function register(_: State, form: FormData): Promise<State> {
       httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 1800,
     });
     await sendCode(id, lang);
+    // Kept for the redirect after the code is confirmed.
+    const next = safeNext(String(form.get("next") ?? ""));
+    if (next) (await cookies()).set("return_to", next, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 3600 });
   } catch (error) {
     console.error("Registration failed:", (error as { code?: string }).code);
     return fail("server");
@@ -65,13 +68,13 @@ export async function verify(_: State, form: FormData): Promise<State> {
   // Sent after the reply, so registration never waits for the mail server.
   after(() => sendWelcome(id, lang));
   const saved = jar.get("return_to")?.value ?? "";
-  let target = /^\/(en|sw|zh)\/auctions\/[a-z0-9\-]+$/i.test(saved) ? saved : `/${lang}/account`;
+  let target = safeNext(saved) || `/${lang}/account`;
   try {
     await createSession(id);
     jar.delete("return_to");
   } catch (error) {
     console.error("Sign-in after verification failed:", (error as { code?: string }).code);
-    target = `/${lang}/login`;
+    target = `/${lang}/login?next=${encodeURIComponent(target)}`;
   }
   redirect(target);
 }

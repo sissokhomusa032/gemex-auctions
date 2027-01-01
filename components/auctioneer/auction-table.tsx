@@ -7,6 +7,7 @@ import { changeAuctions, type ChangeResult } from "@/app/[lang]/auctioneer/actio
 import { AuctionForm } from "@/components/auctioneer/auction-form";
 import { Icon } from "@/components/ui/icons";
 import type { Dictionary } from "@/lib/i18n";
+import { printTable } from "@/lib/print";
 import { downloadXlsx } from "@/lib/xlsx";
 import "./auction-table.css";
 
@@ -18,12 +19,12 @@ type Status = "all" | "published" | "completed" | "draft";
 // An auction whose live session has ended is completed, no longer just published.
 const statusOf = (row: AuctionRow): Status => row.closed ? "completed" : row.published ? "published" : "draft";
 
-const SIZES = [50, 100, 250, 500];
+export const SIZES = [50, 100, 250, 500];
 const DEFAULT_SIZE = 500;
 const SIZE_EVENT = "gemex-page-size";
 
 // The chosen page size is kept in this browser for each user, so it survives log out.
-function usePageSize(userId: number) {
+export function usePageSize(userId: number) {
   const key = `gemex.pageSize.${userId}`;
   const size = useSyncExternalStore(
     (change) => {
@@ -49,9 +50,7 @@ function usePageSize(userId: number) {
   return [size, save] as const;
 }
 
-const html = (value: string | number) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-function Modal({ onClose, children, wide }: { onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+export function Modal({ onClose, children, wide }: { onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
     <dialog ref={(node) => { if (node && !node.open) node.showModal(); }} onClose={onClose}
       className={`m-auto ${wide ? "w-[min(42rem,calc(100%-2rem))]" : "w-[min(27.5rem,calc(100%-2rem))]"} rounded-md border border-border bg-background p-5 text-foreground shadow-xl backdrop:bg-foreground/45`}>
@@ -131,17 +130,7 @@ export function AuctionTable({ lang, userId, rows, t, a }: Props) {
 
   // Excel and Print use every row that matches the filters, not only this page.
   const exportExcel = () => downloadXlsx(`auctions-${new Date().toISOString().slice(0, 10)}.xlsx`, [headers, ...found.map(values)]);
-  const print = () => {
-    const tab = window.open("", "_blank");
-    if (!tab) return;
-    const cells = (tag: string, row: (string | number)[]) => `<tr>${row.map((v) => `<${tag}>${html(v)}</${tag}>`).join("")}</tr>`;
-    tab.document.write(`<!doctype html><meta charset="utf-8"><title>${html(a.title)}</title>
-      <style>@page{size:landscape}body{font:12px Arial,sans-serif}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccd;padding:6px;text-align:left}th{background:#2f6f99;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>
-      <h1>GemEx Auctions: ${html(a.title)}</h1><table><thead>${cells("th", headers)}</thead><tbody>${found.map((row, i) => cells("td", values(row, i))).join("")}</tbody></table>`);
-    tab.document.close();
-    tab.focus();
-    tab.print();
-  };
+  const print = () => printTable(a.title, headers, found.map(values));
 
   const badge = (row: AuctionRow) => <span className={`erp-badge ${row.published && !row.closed ? "is-published" : ""}`} style={row.published && !row.closed ? undefined : { color: "#fff", background: "#b3261e" }}>{state(row)}</span>;
   const thumb = (row: AuctionRow) => row.bannerId

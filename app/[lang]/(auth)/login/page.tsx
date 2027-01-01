@@ -13,7 +13,7 @@ export default async function LoginPage({ params }: PageProps<"/[lang]/login">) 
         <ToDashboard lang={lang} />
       </Suspense>
       <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-surface" />}>
-        <LoginForm lang={lang} t={d.account} />
+        <LoginForm lang={lang} t={d.account} register={d.common.register} />
       </Suspense>
     </AuthShell>
   );

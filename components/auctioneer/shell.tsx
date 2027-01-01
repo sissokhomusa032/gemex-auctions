@@ -37,10 +37,10 @@ export function DashboardShell({ lang, name, alerts, t, logoutLabel, brand, live
   const adminBase = `/${lang}/admin`;
   if (admin) groups.splice(1, 0, { title: "Administration", items: [
     { label: "Admin dashboard", icon: "home", href: adminBase },
-    { label: "Auctioneers", icon: "attendees", href: `${adminBase}#auctioneers` },
-    { label: "Create auction room", icon: "auctions", href: `${adminBase}#create` },
-    { label: "All auction rooms", icon: "live", href: `${adminBase}#rooms` },
-    { label: "All winners", icon: "analytics", href: `${adminBase}#winners` },
+    { label: "Auctioneers", icon: "attendees", href: `${adminBase}/auctioneers` },
+    { label: "All auction rooms", icon: "live", href: `${adminBase}/auctions` },
+    { label: "All winners", icon: "check", href: `${adminBase}/winners` },
+    { label: "Site analytics", icon: "analytics", href: `${adminBase}/analytics` },
   ] });
   const items = groups.flatMap((g) => g.items);
   // Any page without its own menu item (such as editing an auction) belongs to My Auctions.

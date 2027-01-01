@@ -77,7 +77,7 @@ type Props = {
   close: () => void;
 };
 
-export function BidDialog({ lang, label, highest, next, increment, version, roundId, competitor, open, submit, close }: Props) {
+export function BidDialog({ lang, label, highest, next, increment, version, competitor, open, submit, close }: Props) {
   const w = (words[lang as keyof typeof words] ?? words.en) as Words;
   const [floor, setFloor] = useState(next);
   const [shownHigh, setShownHigh] = useState(highest);
@@ -96,8 +96,10 @@ export function BidDialog({ lang, label, highest, next, increment, version, roun
   // The newest version already applied. Older figures (a slow poll after a refusal) are ignored.
   const versionRef = useRef(version);
   const competitorRef = useRef(competitor ?? null);
-  highRef.current = shownHigh;
-  competitorRef.current = competitor ?? null;
+  useEffect(() => {
+    highRef.current = shownHigh;
+    competitorRef.current = competitor ?? null;
+  }, [shownHigh, competitor]);
 
   // React to a competing bid or a newer authoritative version while the dialog is open.
   // Never mutate the amount of a bid that is already in flight; apply it after the response.
@@ -157,7 +159,7 @@ export function BidDialog({ lang, label, highest, next, increment, version, roun
 
   const valid = validAmount(amount) && toCents(amount) >= toCents(floor);
   const stepper = `${plain} min-h-14 min-w-14 touch-manipulation select-none text-3xl disabled:opacity-40`;
-  const ready = open && !busy && valid && !needsConfirm && Date.now() >= holdUntil;
+  const ready = open && !busy && valid && !needsConfirm && holdUntil === 0;
 
   async function place(event: React.FormEvent) {
     event.preventDefault();

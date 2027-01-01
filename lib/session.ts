@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
+import { phoneVariants } from "./validation";
 
 export const COOKIE = "session";
 const DAYS = 7;
@@ -20,7 +21,7 @@ async function passwordMatches(password: string, stored: string) {
 }
 
 export type Attempt = {
-  email: string; password: string; ip: string; userAgent: string;
+  identifier: string; password: string; ip: string; userAgent: string;
   locationStatus: string; latitude: number | null; longitude: number | null;
 };
 
@@ -33,21 +34,26 @@ function describe(ua: string) {
 export async function login(a: Attempt): Promise<{ status: "ok" | "unverified"; userId: number } | { status: "invalid" | "limit" }> {
   const pool = getPool();
   const { browser, device } = describe(a.userAgent);
+  const phone = !a.identifier.includes("@");
+  const [users] = await pool.execute<RowDataPacket[]>(
+    `SELECT id, email, password_hash, email_verified_at FROM users WHERE ${phone ? "phone IN (?, ?, ?)" : "email = ?"} AND deleted_at IS NULL`,
+    phone ? phoneVariants(a.identifier) : [a.identifier]);
+  // A number shared by two accounts is ambiguous, so it signs in neither.
+  const user = users.length === 1 ? users[0] : undefined;
+  // Logged and limited by the account's email, so switching between email and phone gives no extra tries.
+  const email: string = user?.email ?? a.identifier;
   // Record first, then count, so parallel guesses cannot pass the limit.
   const [log] = await pool.execute<ResultSetHeader>(
     `INSERT INTO login_logs (email, reason, ip_address, browser, device, user_agent, location_status, latitude, longitude)
      VALUES (?, 'invalid', ?, ?, ?, ?, ?, ?, ?)`,
-    [a.email, a.ip, browser, device, a.userAgent.slice(0, 500), a.locationStatus, a.latitude, a.longitude]);
+    [email, a.ip, browser, device, a.userAgent.slice(0, 500), a.locationStatus, a.latitude, a.longitude]);
   const finish = (reason: string, userId: number | null, success: boolean) =>
     pool.execute("UPDATE login_logs SET reason = ?, user_id = ?, success = ? WHERE id = ?", [reason, userId, success, log.insertId]);
 
   const [count] = await pool.execute<RowDataPacket[]>(
     `SELECT COALESCE(SUM(email = ?), 0) AS by_email, COALESCE(SUM(ip_address = ?), 0) AS by_ip FROM login_logs
      WHERE success = 0 AND reason = 'invalid' AND created_at > UTC_TIMESTAMP() - INTERVAL 15 MINUTE AND (email = ? OR ip_address = ?)`,
-    [a.email, a.ip, a.email, a.ip]);
-  const [users] = await pool.execute<RowDataPacket[]>(
-    "SELECT id, password_hash, email_verified_at FROM users WHERE email = ? AND deleted_at IS NULL", [a.email]);
-  const user = users[0];
+    [email, a.ip, email, a.ip]);
 
   if (Number(count[0].by_email) > 5 || Number(count[0].by_ip) > 20) {
     await finish("limit", user?.id ?? null, false);

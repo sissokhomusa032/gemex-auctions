@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
 import { clean, isValid, passwordRules, type Field } from "@/lib/validation";
@@ -33,6 +34,7 @@ const Eye = ({ off }: { off: boolean }) => (
 
 export function RegisterForm({ t, lang }: Props) {
   const [state, action, pending] = useActionState(register, {});
+  const next = useSearchParams().get("next") ?? "";
   const [values, setValues] = useState<Record<Field, string>>({ name: "", phone: "", email: "", nida: "", password: "" });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [show, setShow] = useState(false);
@@ -53,6 +55,7 @@ export function RegisterForm({ t, lang }: Props) {
       className="grid gap-x-5 gap-y-4 sm:grid-cols-2"
     >
       <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="next" value={next} />
       {fields.map(([name, type, auto]) => {
         const wrong = touched[name] && !valid(name);
         return (
@@ -64,6 +67,8 @@ export function RegisterForm({ t, lang }: Props) {
                 name={name}
                 type={name === "password" && show ? "text" : type}
                 autoComplete={auto}
+                inputMode={name === "phone" ? "numeric" : undefined}
+                placeholder={name === "phone" ? "0756345282" : undefined}
                 value={values[name]}
                 onChange={(e) => setValues({ ...values, [name]: e.target.value })}
                 onBlur={() => setTouched({ ...touched, [name]: true })}
@@ -109,6 +114,10 @@ export function RegisterForm({ t, lang }: Props) {
       ))}
       {(state.error || state.notice) && <div className="sm:col-span-2"><Message t={t} state={state} /></div>}
       <button className="btn w-full sm:col-span-2" disabled={pending}>{t.create}</button>
+      <p className="text-center sm:col-span-2">
+        {t.haveAccount}{" "}
+        <Link href={`/${lang}/login${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-primary-strong underline">{t.goLogin}</Link>
+      </p>
     </form>
   );
 }

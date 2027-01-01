@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import type { Dictionary } from "@/lib/i18n";
+import { isIdentifier, readIdentifier } from "@/lib/validation";
 import { signIn, type LoginState } from "./actions";
 
-type Props = { lang: string; t: Dictionary["account"] };
+type Props = { lang: string; t: Dictionary["account"]; register: string };
 
-export function LoginForm({ lang, t }: Props) {
+export function LoginForm({ lang, t, register }: Props) {
   const [state, action, pending] = useActionState<LoginState, FormData>(signIn, {});
   const next = useSearchParams().get("next") ?? "";
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [invalid, setInvalid] = useState(false);
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [place, setPlace] = useState({ status: "not_answered", latitude: "", longitude: "" });
@@ -27,15 +29,21 @@ export function LoginForm({ lang, t }: Props) {
   }, []);
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} noValidate className="space-y-4"
+      onSubmit={(e) => {
+        const bad = !isIdentifier(readIdentifier(identifier));
+        setInvalid(bad);
+        if (bad) e.preventDefault();
+      }}>
       <input type="hidden" name="lang" value={lang} />
       <input type="hidden" name="next" value={next} />
       <input type="hidden" name="locationStatus" value={place.status} />
       <input type="hidden" name="latitude" value={place.latitude} />
       <input type="hidden" name="longitude" value={place.longitude} />
       <label className="block font-semibold">
-        {t.email}
-        <input name="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="field mt-1 font-normal" />
+        {t.identifier}
+        <input name="identifier" type="text" autoComplete="username" autoCapitalize="none" placeholder={t.identifierHint} required value={identifier}
+          onChange={(e) => { setIdentifier(e.target.value); setInvalid(false); }} aria-invalid={invalid || undefined} className="field mt-1 font-normal" />
       </label>
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -53,10 +61,11 @@ export function LoginForm({ lang, t }: Props) {
           </button>
         </div>
       </div>
-      {state.error && <p role="alert" className="text-danger">{t.errors[state.error]}</p>}
+      {(invalid || state.error) && <p role="alert" className="text-danger">{t.errors[invalid ? "identifier" : state.error!]}</p>}
       <button className="btn w-full" disabled={pending}>{t.signIn}</button>
       <p className="text-center">
-        <Link href={`/${lang}/register`} className="text-primary-strong underline">{t.create}</Link>
+        {t.noAccount}{" "}
+        <Link href={`/${lang}/register${next ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-primary-strong underline">{register}</Link>
       </p>
     </form>
   );

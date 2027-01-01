@@ -13,21 +13,21 @@
     "termsLink": "Masharti", "privacyLink": "Faragha",
     "verifyTitle": "Thibitisha barua pepe", "verifyText": "Weka namba ya tarakimu 6 tuliyotuma kwenye barua pepe yako.", "code": "Namba", "verify": "Thibitisha", "resend": "Tuma namba mpya",
     "resendIn": "Tuma namba mpya baada ya",
-    "goLogin": "Ingia",
+    "goLogin": "Ingia", "haveAccount": "Una akaunti tayari?",
     "show": "Onyesha nenosiri", "hide": "Ficha nenosiri",
     "rules": { "length": "Angalau herufi 8", "upper": "Herufi kubwa moja", "lower": "Herufi ndogo moja", "number": "Namba moja", "symbol": "Alama moja, kama @ au #" },
     "sent": "Namba mpya imetumwa.", "verified": "Barua pepe yako imethibitishwa.",
     "errors": {
-      "name": "Weka jina lako kamili.", "phone": "Weka namba sahihi ya simu.", "email": "Weka barua pepe sahihi.", "nida": "NIDA lazima iwe na tarakimu 20.", "password": "Nenosiri lako halijatimiza masharti.", "consent": "Weka alama kwenye visanduku vyote viwili.",
+      "name": "Weka jina lako kamili.", "phone": "Weka tarakimu 10 zinazoanza na 0, mfano 0756345282.", "email": "Weka barua pepe sahihi.", "nida": "NIDA lazima iwe na tarakimu 20.", "password": "Nenosiri lako halijatimiza masharti.", "consent": "Weka alama kwenye visanduku vyote viwili.",
       "tooMany": "Akaunti mpya ni nyingi mno. Jaribu baadaye.", "exists": "Akaunti yenye taarifa hizi tayari ipo.", "server": "Hatukuweza kufungua akaunti. Jaribu tena.", "session": "Muda wa uthibitisho umeisha.",
       "wrong": "Namba si sahihi.", "expired": "Namba hii haitumiki tena. Omba mpya.", "wait": "Tafadhali subiri muda uishe.", "mail": "Barua pepe haikutumwa. Jaribu tena."
     }
   },
   "account": {
-    "forgot": "Umesahau nenosiri?", "loginTitle": "Karibu tena", "email": "Barua pepe", "password": "Nenosiri", "show": "Onyesha nenosiri", "signIn": "Ingia", "create": "Fungua akaunti",
+    "forgot": "Umesahau nenosiri?", "loginTitle": "Karibu tena", "email": "Barua pepe", "password": "Nenosiri", "show": "Onyesha nenosiri", "signIn": "Ingia", "identifier": "Barua pepe au namba ya simu", "identifierHint": "Weka barua pepe au namba ya simu", "noAccount": "Huna akaunti?",
     "history": "Historia ya kuingia", "ok": "Imefanikiwa", "failed": "Imeshindikana",
     "location": { "granted": "Mahali pameshirikiwa", "denied": "Ruhusa ya mahali imekataliwa", "unavailable": "Mahali hapapatikani", "not_answered": "Ombi la mahali halikujibiwa" },
-    "errors": { "invalid": "Barua pepe au nenosiri si sahihi.", "limit": "Umejaribu mara nyingi. Subiri dakika 15.", "server": "Hatukuweza kukuingiza. Jaribu tena." }
+    "errors": { "invalid": "Barua pepe, namba ya simu au nenosiri si sahihi.", "identifier": "Weka barua pepe au namba ya simu ya tarakimu 10 inayoanza na 0.", "limit": "Umejaribu mara nyingi. Subiri dakika 15.", "server": "Hatukuweza kukuingiza. Jaribu tena." }
   },
   "table": { "goLive": "Rusha mubashara", "search": "Tafuta minada", "all": "Hali zote", "status": "Hali", "lots": "Loti za mnada", "actions": "Vitendo", "bulk": "Vitendo vya pamoja", "publish": "Idhinisha na uchapishe", "delete": "Futa", "selected": "zimechaguliwa.", "selectAll": "Chagua zote", "print": "Chapa", "preview": "Hakiki", "edit": "Hariri", "manage": "Simamia loti", "allAuctions": "Jumla ya minada", "selectMatching": "Chagua zote zinazolingana na vichujio", "clearSelection": "Ondoa uteuzi", "ticked": "Rekodi ulizochagua kwenye kurasa ulizotembelea", "onlyDrafts": "Rasimu pekee ndizo zinaweza kuidhinishwa.", "partial": "Baadhi ya minada haikuchapishwa. Kila mnada unahitaji bango na picha kwa kila loti.", "confirmDelete": "Futa minada uliyochagua?", "confirmPublish": "Chapisha minada uliyochagua?", "cancel": "Ghairi", "close": "Funga", "prev": "Nyuma", "next": "Mbele", "total": "Jumla", "page": "Ukurasa", "perPage": "Safu kwa ukurasa", "noMatch": "Hakuna mnada unaolingana na utafutaji.", "done": "Imekamilika.", "failed": "Haikufanikiwa. Jaribu tena." },
   "reset": {
