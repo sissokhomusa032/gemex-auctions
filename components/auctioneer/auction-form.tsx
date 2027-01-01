@@ -3,14 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveAuction, type AuctionValues } from "@/app/[lang]/auctioneer/actions";
+import { AuctioneerPicker, type Person } from "@/components/admin/auctioneer-picker";
 import type { Dictionary } from "@/lib/i18n";
 import { fitsLimit, IMAGE_TYPES, uploadFile } from "@/lib/upload";
 import { FilePreview } from "./file-preview";
+import "./auction-table.css";
 
-type Props = { lang: string; id: number; bannerId: number | null; initial: AuctionValues; t: Dictionary["auctioneer"]; onSaved?: () => void };
+// assign and base are for administrators: choose the auctioneer and stay in the admin pages.
+type Props = {
+  lang: string; id: number; bannerId: number | null; initial: AuctionValues; t: Dictionary["auctioneer"]; onSaved?: () => void;
+  assign?: { people: Person[]; ownerId: number; locked?: boolean; current?: string }; base?: string;
+};
 
-export function AuctionForm({ lang, id, bannerId, initial, t, onSaved }: Props) {
+export function AuctionForm({ lang, id, bannerId, initial, t, onSaved, assign, base }: Props) {
   const router = useRouter();
+  const [ownerId, setOwnerId] = useState(assign?.ownerId ?? 0);
   const [savedId, setSavedId] = useState(id);
   const [banner, setBanner] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -22,6 +29,7 @@ export function AuctionForm({ lang, id, bannerId, initial, t, onSaved }: Props) 
     const element = event.currentTarget;
     const form = new FormData(element);
     setError("");
+    if (assign && !id && !ownerId) return setError("Choose the assigned auctioneer.");
     if (!bannerId && !banner) return setError(t.bannerRequired);
     if (banner && (!IMAGE_TYPES.split(",").includes(banner.type) || !fitsLimit(banner))) return setError(t.bannerHint);
     setBusy(true);
@@ -37,9 +45,10 @@ export function AuctionForm({ lang, id, bannerId, initial, t, onSaved }: Props) 
       if (!id) {
         element.reset();
         setSavedId(0);
+        setOwnerId(0);
       }
       onSaved?.();
-      router.push(`/${lang}/auctioneer/${result.id}`);
+      router.push(`${base ?? `/${lang}/auctioneer`}/${result.id}`);
       router.refresh();
     } catch {
       setError(t.errors.server);
@@ -52,6 +61,17 @@ export function AuctionForm({ lang, id, bannerId, initial, t, onSaved }: Props) 
   return (
     <form onSubmit={submit} className="rise space-y-4">
       <input type="hidden" name="lang" value={lang} />
+      {assign && (
+        <div>
+          <p className="mb-1">Assigned auctioneer</p>
+          <input type="hidden" name="ownerId" value={ownerId || ""} />
+          {assign.locked ? (
+            <p className="text-sm text-muted">{assign.current} (cannot change after a live session was opened)</p>
+          ) : (
+            <AuctioneerPicker people={assign.people} value={ownerId} all={assign.current ?? "Choose auctioneer"} onChange={setOwnerId} />
+          )}
+        </div>
+      )}
       <label className="block">{t.name}<input name="title" required maxLength={150} defaultValue={initial.title} className="field mt-1" /></label>
       <label className="block">{t.description}<textarea name="description" required maxLength={5000} rows={5} defaultValue={initial.description} className="field mt-1" /></label>
       <label className="block">{t.location}<input name="location" required maxLength={150} defaultValue={initial.location} className="field mt-1" /></label>

@@ -35,44 +35,62 @@ const toAuction = (row: RowDataPacket): Auction & { lots: number } => ({
   bannerId: row.banner_id ? Number(row.banner_id) : null, lots: Number(row.lots), closed: Boolean(row.closed),
 });
 
-// Every function below only touches auctions owned by the given auctioneer.
+export async function ownerFor(auctionId: number, userId: number) {
+  if (!(await isAdmin(userId))) return userId;
+  const [rows] = await getPool().execute<RowDataPacket[]>("SELECT created_by FROM auctions WHERE id = ?", [auctionId]);
+  return Number(rows[0]?.created_by ?? userId);
+}
+export async function adminLocked(auctionId: number, userId: number) {
+  if (!(await isAdmin(userId))) return false;
+  const [rows] = await getPool().execute<RowDataPacket[]>(
+    "SELECT id FROM live_sessions WHERE auction_id = ? AND status IN ('live','paused','completed') AND deleted_at IS NULL LIMIT 1", [auctionId]);
+  return rows.length > 0;
+}
 export async function listAuctions(userId: number) {
   const [rows] = await getPool().execute<RowDataPacket[]>(`${select} ORDER BY a.starts_at DESC`, [userId]);
   return rows.map(toAuction);
 }
 
 export async function getAuction(id: number, userId: number) {
-  const [rows] = await getPool().execute<RowDataPacket[]>(`${select} AND a.id = ?`, [userId, id]);
+  const [rows] = await getPool().execute<RowDataPacket[]>(`${select} AND a.id = ?`, [await ownerFor(id, userId), id]);
   return rows[0] ? toAuction(rows[0]) : null;
 }
 
 // Publishes only auctions with a banner and a photo on every lot. Returns how many could not be published.
 export async function publishAuctions(ids: number[], userId: number) {
   const pool = getPool();
+  let left = 0;
+  for (const id of ids) {
+  const owner = await ownerFor(id, userId);
   await pool.query(
     `UPDATE auctions a SET a.published_at = UTC_TIMESTAMP(), a.updated_by = ?
      WHERE a.id IN (?) AND a.created_by = ? AND a.published_at IS NULL AND a.deleted_at IS NULL
      AND EXISTS (SELECT 1 FROM media m WHERE m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL)
      AND NOT EXISTS (SELECT 1 FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM media i WHERE i.lot_id = l.id AND i.mime LIKE 'image/%' AND i.deleted_at IS NULL))`,
-    [userId, ids, userId]);
+    [userId, [id], owner]);
   const [rows] = await pool.query<RowDataPacket[]>(
     "SELECT COUNT(*) AS total FROM auctions WHERE id IN (?) AND created_by = ? AND published_at IS NULL AND deleted_at IS NULL",
-    [ids, userId]);
-  return Number(rows[0].total);
+    [[id], owner]);
+  left += Number(rows[0].total);
+  }
+  return left;
 }
 
 export async function unpublishAuction(id: number, userId: number) {
   await getPool().execute(
     "UPDATE auctions SET published_at = NULL, updated_by = ? WHERE id = ? AND created_by = ? AND deleted_at IS NULL",
-    [userId, id, userId]);
+    [userId, id, await ownerFor(id, userId)]);
 }
 
 // Soft delete: the rows stay in the database.
 export async function removeAuctions(ids: number[], userId: number) {
-  await getPool().query(
-    "UPDATE auctions SET deleted_at = UTC_TIMESTAMP(), deleted_by = ? WHERE id IN (?) AND created_by = ? AND deleted_at IS NULL",
-    [userId, ids, userId]);
+  for (const id of ids) {
+    if (await adminLocked(id, userId)) continue;
+    await getPool().execute(
+      "UPDATE auctions SET deleted_at = UTC_TIMESTAMP(), deleted_by = ? WHERE id = ? AND created_by = ? AND deleted_at IS NULL",
+      [userId, id, await ownerFor(id, userId)]);
+  }
 }
 
 // Creates a draft, or updates an owned auction. Returns the auction id.
@@ -81,7 +99,7 @@ export async function storeAuction(a: AuctionInput, userId: number, id?: number)
   if (id) {
     await getPool().execute(
       `UPDATE auctions SET title = ?, description = ?, location = ?, starts_at = ?, updated_by = ?
-       WHERE id = ? AND created_by = ? AND deleted_at IS NULL`, [...values, userId, id, userId]);
+       WHERE id = ? AND created_by = ? AND deleted_at IS NULL`, [...values, userId, id, await ownerFor(id, userId)]);
     return id;
   }
   const [result] = await getPool().execute<ResultSetHeader>(

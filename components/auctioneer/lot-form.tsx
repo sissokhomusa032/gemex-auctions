@@ -9,7 +9,10 @@ import { fitsLimit, MEDIA_TYPES, uploadFile } from "@/lib/upload";
 import { FilePreview } from "./file-preview";
 
 export type LotValues = { name: string; categoryId: number; description: string; specifications: string; startingPrice: string; bidIncrement: string };
-type Props = { lang: string; auctionId: number; id: number; initial: LotValues; categories: Category[]; t: Dictionary["lots"] };
+type Props = {
+  lang: string; auctionId: number; id: number; initial: LotValues; categories: Category[]; t: Dictionary["lots"];
+  back?: string; priceLocked?: boolean;
+};
 
 // A dropdown with a search box. Only listed categories can be chosen.
 function CategorySelect({ categories, value, onChange, t }: { categories: Category[]; value: number; onChange: (id: number) => void; t: Dictionary["lots"] }) {
@@ -57,7 +60,7 @@ function formatMoney(event: React.FormEvent<HTMLInputElement>) {
   input.setSelectionRange(at, at);
 }
 
-export function LotForm({ lang, auctionId, id, initial, categories, t }: Props) {
+export function LotForm({ lang, auctionId, id, initial, categories, t, back, priceLocked }: Props) {
   const router = useRouter();
   const [savedId, setSavedId] = useState(id);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
@@ -99,7 +102,7 @@ export function LotForm({ lang, auctionId, id, initial, categories, t }: Props) 
         element.reset();
         setSavedId(0);
         setCategoryId(0);
-        router.push(`/${lang}/auctioneer/${auctionId}`);
+        router.push(back ?? `/${lang}/auctioneer/${auctionId}`);
       }
       router.refresh();
     } catch {
@@ -120,8 +123,8 @@ export function LotForm({ lang, auctionId, id, initial, categories, t }: Props) 
       <label className="block">{t.description}<textarea name="description" required maxLength={5000} rows={5} defaultValue={initial.description} className="field mt-1" /></label>
       <label className="block">{t.specifications}<textarea name="specifications" maxLength={5000} rows={5} defaultValue={initial.specifications} placeholder={t.specsHint} className="field mt-1" /></label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">{t.startingPrice}<input type="text" inputMode="numeric" name="startingPrice" required pattern="[1-9][0-9,]*" defaultValue={withCommas(initial.startingPrice.split(".")[0])} onInput={formatMoney} className="field mt-1" /></label>
-        <label className="block">{t.bidIncrement}<input type="text" inputMode="numeric" name="bidIncrement" required pattern="[1-9][0-9,]*" defaultValue={withCommas(initial.bidIncrement.split(".")[0])} onInput={formatMoney} className="field mt-1" /></label>
+        <label className="block">{t.startingPrice}<input type="text" inputMode="numeric" name="startingPrice" required readOnly={priceLocked} pattern="[1-9][0-9,]*" defaultValue={withCommas(initial.startingPrice.split(".")[0])} onInput={formatMoney} className="field mt-1" /></label>
+        <label className="block">{t.bidIncrement}<input type="text" inputMode="numeric" name="bidIncrement" required readOnly={priceLocked} pattern="[1-9][0-9,]*" defaultValue={withCommas(initial.bidIncrement.split(".")[0])} onInput={formatMoney} className="field mt-1" /></label>
       </div>
       <div>
         <p>{t.images}</p>

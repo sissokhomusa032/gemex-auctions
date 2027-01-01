@@ -1,6 +1,6 @@
 import { del } from "@vercel/blob";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { getAuction, getAuctioneer } from "@/lib/auctions";
+import { adminLocked, getAuction, getAuctioneer } from "@/lib/auctions";
 import { getLot } from "@/lib/lots";
 import { isFileName, isRecorded, maxSize, mimeOf, saveUpload } from "@/lib/media";
 
@@ -16,6 +16,8 @@ export async function POST(request: Request) {
   const owns = async (auctionId: number, lotId: number | null) =>
     Number.isSafeInteger(auctionId) && auctionId > 0
     && Boolean(await getAuction(auctionId, user.id))
+    // Administrators cannot change the files of a live or completed auction.
+    && !(await adminLocked(auctionId, user.id))
     && (lotId === null || Boolean(await getLot(auctionId, lotId, "en")));
 
   try {

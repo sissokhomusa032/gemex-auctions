@@ -38,7 +38,8 @@ export function AdminShell({ lang, name, children }: { lang: string; name: strin
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
   const base = `/${lang}/admin`;
-  const current = items.find((i) => pathname === `${base}${i.path}`) ?? items[0];
+  // Pages below a menu item, such as one auction, keep that item highlighted.
+  const current = items.find((i) => i.path && (pathname === `${base}${i.path}` || pathname.startsWith(`${base}${i.path}/`))) ?? items[0];
   const link = (i: (typeof items)[number]) => (
     <Link key={i.label} href={`${base}${i.path}`} title={i.label} onClick={() => setOpen(false)} aria-current={current === i ? "page" : undefined}
       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${current === i ? "bg-background text-primary-strong shadow-sm" : "hover:bg-on-inverse/10"}`}>

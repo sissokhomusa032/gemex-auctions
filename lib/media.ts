@@ -71,10 +71,11 @@ export async function listAuctionMedia(auctionId: number) {
   return rows.map(toMedia);
 }
 
-export async function findMedia(id: number) {
+// cancelled also returns files of cancelled auctions; only pass it for administrators.
+export async function findMedia(id: number, cancelled = false) {
   const [rows] = await getPool().execute<RowDataPacket[]>(
     `SELECT m.file_name, m.mime, m.size, m.lot_id, a.id AS auction_id, a.published_at, a.created_by AS owner FROM media m
-     JOIN auctions a ON a.id = m.auction_id AND a.deleted_at IS NULL
+     JOIN auctions a ON a.id = m.auction_id${cancelled ? "" : " AND a.deleted_at IS NULL"}
      LEFT JOIN auction_lots l ON l.id = m.lot_id
      WHERE m.id = ? AND m.deleted_at IS NULL AND l.deleted_at IS NULL`, [id]);
   const r = rows[0];
@@ -83,6 +84,7 @@ export async function findMedia(id: number) {
   return {
     name, file: path.join(STORAGE, name), mime: String(r.mime), size: Number(r.size),
     published: r.published_at !== null, ownerId: Number(r.owner), lotId: r.lot_id ? Number(r.lot_id) : null,
+    auctionId: Number(r.auction_id),
   };
 }
 

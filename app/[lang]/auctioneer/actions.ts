@@ -3,7 +3,9 @@
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { mailJob, planReminders, queueCancelled, queueNew, queueScheduleChange } from "@/lib/mail-queue";
-import { getAuction, getAuctioneer, publishAuctions, removeAuctions, storeAuction, unpublishAuction } from "@/lib/auctions";
+import { isAdmin } from "@/lib/admin";
+import { assignAuction, getAdminAuction, listAuctioneers, lotHasBids } from "@/lib/admin-auctions";
+import { adminLocked, getAuction, getAuctioneer, publishAuctions, removeAuctions, storeAuction, unpublishAuction } from "@/lib/auctions";
 import type { RowDataPacket } from "mysql2/promise";
 import { getPool } from "@/lib/db";
 import { isLocale } from "@/lib/i18n";
@@ -86,7 +88,23 @@ export async function saveAuction(form: FormData): Promise<SaveResult> {
   try {
     const before = id ? await getAuction(id, user.id) : null;
     if (id && !before) return { error: "invalid" };
-    const saved = await storeAuction({ ...values, startsAt }, user.id, id || undefined);
+    // Only an administrator may choose the assigned auctioneer. The admin forms send ownerId.
+    const admin = await isAdmin(user.id);
+    if (admin && id && (await adminLocked(id, user.id))) return { error: "invalid" };
+    let ownerId = 0;
+    if (admin && form.has("ownerId")) {
+      const chosen = Number(text("ownerId") || 0);
+      const current = id ? await getAdminAuction(id) : null;
+      if (chosen && chosen !== current?.ownerId) {
+        // A new owner must be a registered auctioneer, and live history cannot move.
+        if (current?.hasSessions || !(await listAuctioneers()).some((p) => p.id === chosen)) return { error: "invalid" };
+        ownerId = chosen;
+      }
+      if (!id && !ownerId) return { error: "invalid" };
+    }
+    // A new auction is created under the auctioneer at once, so it is never left with the administrator.
+    const saved = await storeAuction({ ...values, startsAt }, !id && ownerId ? ownerId : user.id, id || undefined);
+    if (ownerId) await assignAuction(saved, ownerId, user.id);
     if (before && before.published && before.startsAt.getTime() !== startsAt.getTime()) {
       after(() => mailJob(async () => { await queueScheduleChange(saved, before.startsAt); await planReminders(); }));
     }
@@ -113,7 +131,12 @@ export async function saveLot(form: FormData): Promise<SaveResult> {
   }
   try {
     if (!(await getAuction(auctionId, user.id)) || !(await categoryExists(categoryId)) ||
-        (id && !(await getLot(auctionId, id, "en")))) return { error: "invalid" };
+        (await adminLocked(auctionId, user.id))) return { error: "invalid" };
+    const old = id ? await getLot(auctionId, id, "en") : null;
+    if (id && !old) return { error: "invalid" };
+    // An administrator cannot change the prices of a lot that already has bids.
+    if (old && (old.startingPrice !== Number(text("startingPrice")) || old.bidIncrement !== Number(text("bidIncrement"))) &&
+        (await isAdmin(user.id)) && (await lotHasBids(id))) return { error: "invalid" };
     const saved = await storeLot(auctionId, {
       name, categoryId, description, specifications,
       startingPrice: Number(text("startingPrice")), bidIncrement: Number(text("bidIncrement")),
@@ -129,6 +152,8 @@ export async function deleteLot(auctionId: number, lotId: number): Promise<Chang
   const user = await getAuctioneer();
   if (!user || !isId(auctionId) || !isId(lotId) || !(await getAuction(auctionId, user.id))) return "failed";
   try {
+    if (await adminLocked(auctionId, user.id)) return "failed";
+    if ((await isAdmin(user.id)) && (await lotHasBids(lotId))) return "failed";
     await removeLot(auctionId, lotId, user.id);
     return "done";
   } catch (error) {
@@ -142,7 +167,8 @@ export async function changeMedia(mediaId: number, action: MediaAction): Promise
   if (!user || !isId(mediaId)) return "failed";
   try {
     const media = await findMedia(mediaId);
-    if (!media || media.ownerId !== user.id) return "failed";
+    if (!media || (media.ownerId !== user.id && !(await isAdmin(user.id)))) return "failed";
+    if (await adminLocked(media.auctionId, user.id)) return "failed";
     if (action === "remove") await removeMedia(mediaId, user.id);
     else if (!media.lotId) return "failed";
     else if (action === "primary" && media.mime.startsWith("image/")) await setPrimary(media.lotId, mediaId, user.id);

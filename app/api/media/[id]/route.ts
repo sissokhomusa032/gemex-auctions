@@ -1,6 +1,7 @@
 import { createReadStream, existsSync } from "node:fs";
 import { Readable } from "node:stream";
 import { get } from "@vercel/blob";
+import { getAdmin } from "@/lib/admin";
 import { getAuctioneer } from "@/lib/auctions";
 import { demoPhotoUrl } from "@/lib/demo-media";
 import { findMedia } from "@/lib/media";
@@ -8,9 +9,13 @@ import { findMedia } from "@/lib/media";
 // Changes to media go through server actions; this route only serves files.
 export async function GET(request: Request, { params }: RouteContext<"/api/media/[id]">) {
   const { id } = await params;
-  const media = /^\d+$/.test(id) ? await findMedia(Number(id)) : null;
-  // Drafts are visible to their owner only.
-  if (!media || (!media.published && (await getAuctioneer())?.id !== media.ownerId)) return new Response(null, { status: 404 });
+  let media = /^\d+$/.test(id) ? await findMedia(Number(id)) : null;
+  // Administrators also see the files of cancelled auctions.
+  if (!media && /^\d+$/.test(id) && (await getAdmin())) media = await findMedia(Number(id), true);
+  // Drafts are visible to their owner and to administrators only.
+  if (!media || (!media.published && (await getAuctioneer())?.id !== media.ownerId && !(await getAdmin()))) {
+    return new Response(null, { status: 404 });
+  }
 
   // A failed lookup returns 404 below, so the page shows the default picture.
   const demo = await demoPhotoUrl(media.name).catch((error) => {
