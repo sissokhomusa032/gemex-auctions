@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, plain, primary } from "@/components/live/shared";
-import { formatTzs, grouped, toCents } from "@/lib/money";
+import { formatTzs, fromCents, toCents, validAmount } from "@/lib/money";
 import type { BidResult } from "@/lib/bids";
 
 const words = {
   en: {
+    up: "Increase bid", down: "Decrease bid", step: "Each step",
     amount: "Your bid (TZS)", min: "Minimum next acceptable bid", highest: "Current highest bid",
     place: "Confirm Place Bid", cancel: "Cancel", confirmUpdated: "Confirm updated amount",
     raised: (name: string, high: string, min: string) =>
@@ -22,6 +23,7 @@ const words = {
     moved: "The auctioneer is now presenting a different item.",
   },
   sw: {
+    up: "Ongeza dau", down: "Punguza dau", step: "Kila hatua",
     amount: "Dau lako (TZS)", min: "Dau la chini linalokubalika", highest: "Dau la juu la sasa",
     place: "Thibitisha Weka Dau", cancel: "Ghairi", confirmUpdated: "Thibitisha kiasi kilichobadilishwa",
     raised: (name: string, high: string, min: string) =>
@@ -37,6 +39,7 @@ const words = {
     moved: "Msimamizi sasa anawasilisha bidhaa nyingine.",
   },
   zh: {
+    up: "提高出价", down: "降低出价", step: "每次加减",
     amount: "您的出价（TZS）", min: "最低可接受出价", highest: "当前最高价",
     place: "确认出价", cancel: "取消", confirmUpdated: "确认更新后的金额",
     raised: (name: string, high: string, min: string) =>
@@ -61,14 +64,12 @@ const newKey = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return [...bytes].map((n) => n.toString(16).padStart(2, "0")).join("");
 };
-// Whole TZS ceiling of an exact decimal string, using BigInt (never floating point).
-const wholeCeiling = (value: string) => {
-  const c = toCents(value);
-  return ((c + 99n) / 100n).toString();
-};
+// Same "0.00" form the database stores, so a retried request matches the first one.
+const exact = (value: string) => fromCents(toCents(value));
+const MAX_BID_CENTS = 999999999999999n;
 
 type Props = {
-  lang: string; label: string; highest: string | null; next: string;
+  lang: string; label: string; highest: string | null; next: string; increment: string;
   version: number; roundId: number | null;
   competitor?: { name: string; amount: string } | null;
   open: boolean;
@@ -76,12 +77,12 @@ type Props = {
   close: () => void;
 };
 
-export function BidDialog({ lang, label, highest, next, version, roundId, competitor, open, submit, close }: Props) {
+export function BidDialog({ lang, label, highest, next, increment, version, roundId, competitor, open, submit, close }: Props) {
   const w = (words[lang as keyof typeof words] ?? words.en) as Words;
   const [floor, setFloor] = useState(next);
   const [shownHigh, setShownHigh] = useState(highest);
   const [shownVersion, setShownVersion] = useState(version);
-  const [amount, setAmount] = useState(() => wholeCeiling(next));
+  const [amount, setAmount] = useState(() => exact(next));
   const [requestKey, setRequestKey] = useState(newKey);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [needsConfirm, setNeedsConfirm] = useState(false);
@@ -98,19 +99,19 @@ export function BidDialog({ lang, label, highest, next, version, roundId, compet
   highRef.current = shownHigh;
   competitorRef.current = competitor ?? null;
 
-  // React to a competing bid or a newer authoritative version while the bidder is typing.
+  // React to a competing bid or a newer authoritative version while the dialog is open.
   // Never mutate the amount of a bid that is already in flight; apply it after the response.
   const applyUpdate = useCallback((update: { highest: string | null; next: string; version: number; competitor?: { name: string; amount: string } | null }) => {
     if (update.version < versionRef.current) return;
     versionRef.current = update.version;
-    const min = wholeCeiling(update.next);
+    const min = exact(update.next);
     const latestHigh = update.highest;
     setFloor(update.next);
     setShownHigh(latestHigh);
     setShownVersion(update.version);
     const winner = update.competitor?.name ?? "";
     const newHigh = update.competitor?.amount ?? latestHigh;
-    const current = /^\d{1,13}$/.test(amount) ? toCents(amount) : -1n;
+    const current = validAmount(amount) ? toCents(amount) : -1n;
     if (current < toCents(update.next)) {
       setAmount(min);
       setRequestKey(newKey());
@@ -140,23 +141,22 @@ export function BidDialog({ lang, label, highest, next, version, roundId, compet
     return () => clearTimeout(timer);
   }, [holdUntil]);
 
-  function edit(input: HTMLInputElement) {
-    const before = input.value.slice(0, input.selectionStart ?? 0).replace(/\D/g, "").length;
-    const digits = input.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 13);
-    setAmount(digits);
+  const stepCents = toCents(increment);
+  // One press moves by the configured increment, never below the current minimum.
+  function change(direction: 1n | -1n) {
+    const floorCents = toCents(floor);
+    let value = toCents(amount) + direction * stepCents;
+    if (value < floorCents) value = floorCents;
+    if (value > MAX_BID_CENTS) return;
+    setAmount(fromCents(value));
     setRequestKey(newKey());
     setNeedsConfirm(false);
+    setNotice(null);
     setError(null);
-    // Keep the cursor after the same digit once the commas move.
-    requestAnimationFrame(() => {
-      const text = grouped(digits);
-      let position = 0;
-      for (let found = 0; position < text.length && found < before; position++) if (/\d/.test(text[position])) found++;
-      input.setSelectionRange(position, position);
-    });
   }
 
-  const valid = /^\d{1,13}$/.test(amount) && toCents(amount) >= toCents(floor);
+  const valid = validAmount(amount) && toCents(amount) >= toCents(floor);
+  const stepper = `${plain} min-h-14 min-w-14 touch-manipulation select-none text-3xl disabled:opacity-40`;
   const ready = open && !busy && valid && !needsConfirm && Date.now() >= holdUntil;
 
   async function place(event: React.FormEvent) {
@@ -209,13 +209,17 @@ export function BidDialog({ lang, label, highest, next, version, roundId, compet
           <div><dt className="text-xs text-muted">{w.highest}</dt><dd className="break-words font-bold">{formatTzs(shownHigh, lang)}</dd></div>
           <div><dt className="text-xs text-muted">{w.min}</dt><dd className="break-words font-bold">{formatTzs(floor, lang)}</dd></div>
         </dl>
-        <label className="mt-4 block text-sm font-bold">
-          {w.amount}
-          <input autoFocus inputMode="numeric" autoComplete="off" value={grouped(amount)} disabled={busy}
-            aria-invalid={!valid} onChange={(event) => edit(event.target)}
-            className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 font-display text-3xl tabular-nums" />
-        </label>
-        <p className="mt-1 text-xs text-muted">{w.min}: {formatTzs(floor, lang)}</p>
+        <p className="mt-4 text-sm font-bold">{w.amount}</p>
+        <div className="mt-1 flex items-stretch gap-2">
+          <button type="button" aria-label={w.down} className={stepper} onClick={() => change(-1n)}
+            disabled={busy || stepCents <= 0n || toCents(amount) <= toCents(floor)}>−</button>
+          <output aria-live="polite" className="flex min-w-0 flex-1 items-center justify-center break-all rounded-lg border border-border bg-surface px-2 text-center font-display text-2xl tabular-nums sm:text-3xl">
+            {formatTzs(amount, lang)}
+          </output>
+          <button type="button" autoFocus aria-label={w.up} className={stepper} onClick={() => change(1n)}
+            disabled={busy || stepCents <= 0n}>+</button>
+        </div>
+        <p className="mt-1 text-xs text-muted">{w.step}: {formatTzs(increment, lang)}</p>
         <div aria-live="assertive" className="mt-2 space-y-1 text-sm">
           {message && open && <p className={`rounded-lg px-3 py-2 ${notice?.kind === "raised" ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}>{message}</p>}
           {!open && !busy && <p className="text-danger">{w.closed}</p>}

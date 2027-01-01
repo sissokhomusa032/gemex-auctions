@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 import { getDictionary } from "./i18n";
+import { describeError, logEmail, sendLogged } from "./mail-log";
 
 export const TERMS_VERSION = "draft-1";
 
@@ -112,9 +113,8 @@ async function deliverCode(userId: number, lang: string, reset: boolean): Promis
   try {
     const { MAIL_HOST, MAIL_PORT, MAIL_SECURE, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM_NAME, MAIL_REPLY_TO } = process.env;
     if (!MAIL_HOST || !MAIL_USERNAME || !MAIL_PASSWORD) throw new Error("Mail is not configured");
-    await nodemailer
-      .createTransport({ host: MAIL_HOST, port: Number(MAIL_PORT), secure: MAIL_SECURE === "true", auth: { user: MAIL_USERNAME, pass: MAIL_PASSWORD } })
-      .sendMail({
+    await sendLogged(nodemailer
+      .createTransport({ host: MAIL_HOST, port: Number(MAIL_PORT), secure: MAIL_SECURE === "true", auth: { user: MAIL_USERNAME, pass: MAIL_PASSWORD } }), userId, {
         from: { name: MAIL_FROM_NAME ?? "GemEx Auctions", address: MAIL_USERNAME },
         replyTo: MAIL_REPLY_TO,
         to: String(users[0].email),
@@ -124,6 +124,7 @@ async function deliverCode(userId: number, lang: string, reset: boolean): Promis
     return "sent";
   } catch (error) {
     console.error("Mail failed:", (error as { code?: string }).code);
+    if (!(error as { logged?: boolean }).logged) await logEmail(userId, String(users[0].email), t.subject, "failed", describeError(error));
     await pool.execute("UPDATE email_otps SET deleted_at = UTC_TIMESTAMP() WHERE id = ?", [otp.insertId]);
     return "mail";
   }

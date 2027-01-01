@@ -1,4 +1,6 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 
@@ -13,6 +15,15 @@ async function hasColumn(db: PoolConnection, tableName: string, column: string) 
 async function hasIndex(db: PoolConnection, tableName: string, index: string) {
   const [rows] = await db.query<RowDataPacket[]>("SHOW INDEX FROM ?? WHERE Key_name = ?", [tableName, index]);
   return rows.length > 0;
+}
+
+function sqlFile(name: string): Step {
+  return async (db) => {
+    const text = await readFile(join(process.cwd(), "migrations", `${name}.sql`), "utf8");
+    for (const statement of text.replace(/^\s*--.*$/gm, "").split(/;\s*$/m)) {
+      if (statement.trim()) await db.query(statement);
+    }
+  };
 }
 
 // English, Swahili, Chinese.
@@ -460,6 +471,37 @@ const migrations: Migration[] = [
     down: async (db) => {
       if (await hasIndex(db, "live_bids", "live_bids_round_amount")) {
         await db.query("ALTER TABLE live_bids DROP INDEX live_bids_round_amount");
+      }
+    },
+  },
+  // 0040-0043 run their files in /migrations. All are safe to repeat.
+  { id: "0040_winner_followups", up: sqlFile("0040_winner_followups") },
+  { id: "0041_email_queue", up: sqlFile("0041_email_queue") },
+  {
+    id: "0042_email_previous_schedule",
+    up: async (db) => {
+      if (!(await hasColumn(db, "email_queue", "previous_at"))) await sqlFile("0042_email_previous_schedule")(db);
+    },
+  },
+  { id: "0043_email_optouts", up: sqlFile("0043_email_optouts") },
+  {
+    // Keeps existing tables and rows; only creates what is missing.
+    id: "0044_email_sms_logs",
+    up: async (db) => {
+      const logs: Record<string, Record<string, string>> = {
+        email_logs: { user_id: "INT NULL", email: "VARCHAR(150) NULL", subject: "VARCHAR(255) NULL", status: "VARCHAR(10) NULL",
+          remarks: "TEXT NULL", created_at: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+        sms_logs: { user_id: "INT NULL", phone: "VARCHAR(20) NULL", message: "TEXT NULL", status: "VARCHAR(10) NULL",
+          remarks: "TEXT NULL", raw_response: "TEXT NULL", created_at: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+      };
+      for (const [name, columns] of Object.entries(logs)) {
+        const list = Object.entries(columns).map(([column, type]) => `${column} ${type}`).join(", ");
+        await db.query(`CREATE TABLE IF NOT EXISTS ${name} (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, ${list}) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+        for (const [column, type] of Object.entries(columns)) {
+          if (!(await hasColumn(db, name, column))) await db.query(`ALTER TABLE ${name} ADD COLUMN ${column} ${type}`);
+        }
+        // latin1 cannot store Chinese subjects or messages.
+        await db.query(`ALTER TABLE ${name} CONVERT TO CHARACTER SET utf8mb4`);
       }
     },
   },

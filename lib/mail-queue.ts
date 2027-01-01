@@ -3,6 +3,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getPool } from "./db";
 import { buildEmail, toLang, type MailType } from "./email-templates";
+import { describeError, logEmail, sendLogged } from "./mail-log";
 import { appUrl, linkToken } from "./links";
 import { formatTzs } from "./money";
 import { loadWin, winnerLink } from "./winners";
@@ -180,7 +181,7 @@ async function deliver(mail: Transporter, q: RowDataPacket) {
       await pool.execute("UPDATE email_queue SET status = 'cancelled' WHERE id = ?", [q.id]);
       return null;
     }
-    await mail.sendMail({
+    await sendLogged(mail, q.user_id === null ? null : Number(q.user_id), {
       from: { name: process.env.MAIL_FROM_NAME ?? "GemEx Auctions", address: String(process.env.MAIL_USERNAME) },
       replyTo: process.env.MAIL_REPLY_TO,
       to: String(q.recipient_email),
@@ -198,6 +199,10 @@ async function deliver(mail: Transporter, q: RowDataPacket) {
     await pool.execute(
       `UPDATE email_queue SET status = ?, last_error = ?, next_attempt_at = UTC_TIMESTAMP() + INTERVAL ? MINUTE WHERE id = ?`,
       [failed ? "failed" : "pending", reason, 5 * 2 ** (attempts - 1), q.id]);
+    // Failures before the SMTP call (for example while building the email) are logged too.
+    if (!(error as { logged?: boolean }).logged) {
+      await logEmail(q.user_id === null ? null : Number(q.user_id), String(q.recipient_email), `[${q.type}]`, "failed", describeError(error));
+    }
     await record("failed", reason);
     console.error("Email failed:", reason);
     return false;
@@ -214,10 +219,11 @@ export async function processQueue(budgetMs = 20000) {
   await pool.execute(
     `UPDATE email_queue SET status = 'failed', last_error = 'interrupted'
      WHERE status = 'sending' AND locked_at < UTC_TIMESTAMP() - INTERVAL 10 MINUTE`);
-  // Reminders more than 6 hours late are skipped, not sent afterwards.
+  // Auction reminders may be up to 24 hours late (the Vercel scheduler runs once a day); live alerts 6 hours.
   await pool.execute(
     `UPDATE email_queue SET status = 'cancelled', last_error = 'missed'
-     WHERE status = 'pending' AND attempts = 0 AND type IN ('r3','r1','live') AND scheduled_at < UTC_TIMESTAMP() - INTERVAL 6 HOUR`);
+     WHERE status = 'pending' AND attempts = 0 AND ((type IN ('r3','r1') AND scheduled_at < UTC_TIMESTAMP() - INTERVAL 24 HOUR)
+       OR (type = 'live' AND scheduled_at < UTC_TIMESTAMP() - INTERVAL 6 HOUR))`);
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT * FROM email_queue WHERE status = 'pending' AND next_attempt_at <= UTC_TIMESTAMP() AND deleted_at IS NULL
      ORDER BY FIELD(type, 'live', 'winner') = 0, next_attempt_at LIMIT 100`);

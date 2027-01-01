@@ -14,7 +14,7 @@ export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
   // The first press asks, the second press does it. The item is fixed when asked.
   const [asking, setAsking] = useState<{ action: BidAction; source: "lot" | "manual"; id: number; label: string } | null>(null);
   // A bid belongs to the round that was open when the dialog was opened.
-  const [offer, setOffer] = useState<{ source: "lot" | "manual"; id: number; label: string; roundId: number; highest: string | null; next: string; version: number } | null>(null);
+  const [offer, setOffer] = useState<{ source: "lot" | "manual"; id: number; label: string; roundId: number; highest: string | null; next: string; increment: string; version: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const { lot, bidding } = stage;
@@ -39,7 +39,7 @@ export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
   const offerBid = () => {
     setProblem(null);
     if (bidding.roundId === null) return;
-    setOffer({ source: lot.source, id: lot.id, label: title, roundId: bidding.roundId, highest: top?.amountStr ?? null, next: bidding.nextStr, version: stage.version });
+    setOffer({ source: lot.source, id: lot.id, label: title, roundId: bidding.roundId, highest: top?.amountStr ?? null, next: bidding.nextStr, increment: String(lot.bidIncrement), version: stage.version });
   };
   const sameRound = !!offer && offer.roundId === bidding.roundId;
 
@@ -110,7 +110,7 @@ export function NowSelling({ stage, host, lang, t, r, refresh }: Props) {
       {offer && (
         <BidDialog lang={lang} label={offer.label} close={() => setOffer(null)}
           highest={sameRound ? top?.amountStr ?? null : offer.highest} next={sameRound ? bidding.nextStr : offer.next}
-          version={sameRound ? stage.version : offer.version} roundId={offer.roundId}
+          increment={offer.increment} version={sameRound ? stage.version : offer.version} roundId={offer.roundId}
           competitor={sameRound ? stage.competitor : null}
           open={sameRound && state === "open" && stage.status === "live"}
           submit={async (amount, requestKey, version) => {

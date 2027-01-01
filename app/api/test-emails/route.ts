@@ -3,6 +3,8 @@ import nodemailer from "nodemailer";
 import type { RowDataPacket } from "mysql2/promise";
 import { getAuctioneer } from "@/lib/auctions";
 import { getPool } from "@/lib/db";
+import { getDictionary } from "@/lib/i18n";
+import { describeError, sendLogged } from "@/lib/mail-log";
 import { buildEmail, type MailType } from "@/lib/email-templates";
 import { appUrl } from "@/lib/links";
 import { listLots } from "@/lib/lots";
@@ -14,8 +16,10 @@ const TO = "infomr054@gmail.com";
 const TYPES: MailType[] = ["new", "invite", "r3", "r1", "live", "changed", "cancelled", "stopped", "winner"];
 
 const page = (message: string, button: boolean) => new Response(
-  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test emails</title><body style="font-family:sans-serif;padding:32px"><h1>Test emails</h1><p style="white-space:pre-line">${message}</p>${button ? `<form method="post"><button>Send ${TYPES.length} test emails to ${TO}</button></form>` : ""}`,
+  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test emails</title><body style="font-family:sans-serif;padding:32px"><h1>Test emails</h1><p style="white-space:pre-line">${message}</p>${button ? `<form method="post"><button>Send ${TYPES.length + 2} test emails to ${TO}</button></form>` : ""}`,
   { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+
+const safeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 // API addresses have no language prefix, so this page links to the English sign-in.
 const signIn = () => page('Sign in as the auctioneer first, then open this address again.\n<a href="/en/login">Sign in</a>', false);
@@ -86,15 +90,33 @@ async function send() {
       amount: type === "winner" ? formatTzs(win.amount, "en") : undefined,
     });
     try {
-      await mail.sendMail({
+      await sendLogged(mail, user.id, {
         from: { name: process.env.MAIL_FROM_NAME ?? "GemEx Auctions", address: MAIL_USERNAME },
         to: TO, ...email, subject: `[TEST] ${email.subject}`,
       });
-      results.push(`${type}: sent`);
+      results.push(`${type}: accepted by SMTP`);
     } catch (error) {
       console.error("Test email failed:", error);
-      results.push(`${type}: failed`);
+      results.push(`${type}: failed - ${safeText(describeError(error))}`);
     }
   }
+  // The account emails: registration/resend code and password reset, with a dummy code.
+  const d = getDictionary("en");
+  for (const [name, subject, body, expiry] of [
+    ["verification code", d.email.subject, d.email.body, d.email.expiry],
+    ["password reset", d.reset.mailSubject, d.reset.mailBody, d.reset.mailExpiry],
+  ]) {
+    try {
+      await sendLogged(mail, user.id, {
+        from: { name: process.env.MAIL_FROM_NAME ?? "GemEx Auctions", address: MAIL_USERNAME },
+        to: TO, subject: `[TEST] ${subject}`, text: `${body}\n\n000000\n\n${expiry}`,
+      });
+      results.push(`${name}: accepted by SMTP`);
+    } catch (error) {
+      results.push(`${name}: failed - ${safeText(describeError(error))}`);
+    }
+  }
+  // Non-secret settings, to spot a wrong port or TLS choice (465 needs MAIL_SECURE=true, 587 needs false).
+  results.push(safeText(`\nSMTP ${MAIL_HOST}:${MAIL_PORT} secure=${MAIL_SECURE}`));
   return page(results.join("\n"), false);
 }
