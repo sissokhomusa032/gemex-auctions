@@ -12,7 +12,7 @@ import { formatTzs } from "@/lib/money";
 
 export const maxDuration = 60;
 
-const TO = "infomr054@gmail.com";
+const TO = "infome054@gmail.com";
 const TYPES: MailType[] = ["new", "invite", "r3", "r1", "live", "changed", "cancelled", "stopped", "winner"];
 
 const page = (message: string, button: boolean) => new Response(
