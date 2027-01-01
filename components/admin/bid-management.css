@@ -1,0 +1,13 @@
+/* Status colours and money cells for the admin bidding ledger, reusing the erp-* table styles. */
+.erp-badge.is-rejected { border-color: transparent; background: color-mix(in srgb, var(--danger) 14%, var(--background)); color: var(--danger); }
+.erp-badge.is-live { border-color: transparent; background: color-mix(in srgb, var(--danger) 14%, var(--background)); color: var(--danger); }
+.erp-badge.is-paused { border-color: transparent; background: color-mix(in srgb, var(--warning) 16%, var(--background)); color: var(--warning); }
+.erp-bid-ref { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.erp-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.erp-detail { display: grid; gap: 12px; }
+.erp-detail-grid { display: grid; gap: 10px 18px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); font-size: 14px; }
+.erp-detail-grid dt { font-size: 12px; font-weight: 600; color: var(--muted); }
+.erp-detail-grid dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.erp-section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 16px; font-weight: 700; }
+.erp-lock { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.erp-card-count.erp-money { font-size: clamp(16px, 1.6vw, 24px); overflow-wrap: anywhere; }

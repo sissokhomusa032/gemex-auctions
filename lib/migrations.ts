@@ -112,6 +112,12 @@ const performanceIndexes: [string, string, string][] = [
   ["live_visits", "live_visits_session_user", "session_id, user_id"],
 ];
 
+// Added in 0045 for the admin bid ledger, which sorts and filters by time across all auctions.
+const adminBidIndexes: [string, string, string][] = [
+  ["live_bids", "live_bids_created", "created_at, id"],
+  ["live_bid_requests", "live_bid_requests_outcome_time", "outcome, created_at, id"],
+];
+
 // Add new migrations at the end. Never edit one that has already run.
 const migrations: Migration[] = [
   {
@@ -502,6 +508,20 @@ const migrations: Migration[] = [
         }
         // latin1 cannot store Chinese subjects or messages.
         await db.query(`ALTER TABLE ${name} CONVERT TO CHARACTER SET utf8mb4`);
+      }
+    },
+  },
+  {
+    // The admin bid ledger reads every auction newest first. Indexes only; no row is changed.
+    id: "0045_admin_bid_indexes",
+    up: async (db) => {
+      for (const [tableName, index, columns] of adminBidIndexes) {
+        if (!(await hasIndex(db, tableName, index))) await db.query(`ALTER TABLE ${tableName} ADD INDEX ${index} (${columns})`);
+      }
+    },
+    down: async (db) => {
+      for (const [tableName, index] of adminBidIndexes) {
+        if (await hasIndex(db, tableName, index)) await db.query(`ALTER TABLE ${tableName} DROP INDEX ${index}`);
       }
     },
   },

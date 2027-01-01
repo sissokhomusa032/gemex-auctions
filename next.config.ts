@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: "/api/admin-bids/events",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-transform" },
+          { key: "X-Accel-Buffering", value: "no" },
+        ],
+      },
+      {
         source: "/api/live/:auctionId/state",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },

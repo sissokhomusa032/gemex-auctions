@@ -40,7 +40,7 @@ const sorts: Record<string, string> = {
 };
 
 // The start of a day in East Africa Time (plus some whole days), or null if the text is not a real date.
-const day = (text: string, add = 0) => {
+export const day = (text: string, add = 0) => {
   const utc = new Date(`${text}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(utc.getTime()) || utc.toISOString().slice(0, 10) !== text) return null;
   return new Date(utc.getTime() + add * 86_400_000 - 3 * 3_600_000);
@@ -48,7 +48,7 @@ const day = (text: string, add = 0) => {
 
 const hasLot = "EXISTS (SELECT 1 FROM auction_lots l WHERE l.auction_id = a.id AND l.deleted_at IS NULL";
 const hasBanner = "EXISTS (SELECT 1 FROM media m WHERE m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL)";
-const likeText = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
+export const likeText = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
 export async function listAdminAuctions(f: Filters) {
   const where: string[] = [];
