@@ -8,6 +8,8 @@ import { Gallery } from "@/components/auctions/gallery";
 import { ViewerRoom } from "@/components/live/viewer-room";
 import { Ranking } from "@/components/live/ranking";
 import { getDictionary } from "@/lib/i18n";
+import { isAdmin } from "@/lib/admin";
+import { logAdminJoin } from "@/lib/admin-live";
 import { isAuctioneer } from "@/lib/auctions";
 import { liveSession } from "@/lib/live";
 import { listLots } from "@/lib/lots";
@@ -39,18 +41,25 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/auctions/[
   };
 }
 
-async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">["params"] }) {
+async function Details({ params, searchParams }: { params: PageProps<"/[lang]/auctions/[id]">["params"]; searchParams: Promise<{ session?: string | string[] }> }) {
   await connection();
   const { lang, id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const user = await getUser();
+  const [user, asked] = await Promise.all([getUser(), searchParams]);
   const auction = await getPublic(Number(id), user?.id);
   if (!auction) notFound();
+  const path = `/${lang}/auctions/${auction.id}`;
   const broadcast = await liveSession(auction.id);
+  // Join Live must bind to this auction's current broadcast, never another session.
+  const requested = typeof asked.session === "string" ? asked.session : undefined;
+  if (requested !== undefined && (!/^\d+$/.test(requested) || Number(requested) !== broadcast?.id)) redirect(path);
   // The auctioneer previewing this page must not be counted as a viewer.
   const autoJoin = user ? !(await isAuctioneer(user.id)) : false;
   // A signed-in visit during a broadcast is attendance, even if they never press anything.
-  if (user && broadcast && autoJoin) await markPresent(broadcast.id, user.id).catch(() => {});
+  if (user && broadcast && autoJoin) {
+    await markPresent(broadcast.id, user.id).catch(() => {});
+    if (await isAdmin(user.id)) await logAdminJoin(broadcast.id, user.id);
+  }
 
   const d = getDictionary(lang);
   const t = d.public;
@@ -59,7 +68,6 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
     sw: { remind: "Nijulishe", set: "Utapata vikumbusho kwa barua pepe", stop: "Acha vikumbusho", note: "Barua pepe siku 3 kabla, siku 1 kabla na mnada ukiwa mubashara." },
     zh: { remind: "提醒我", set: "您将收到邮件提醒", stop: "取消提醒", note: "开拍前 3 天、前 1 天及直播开始时发送邮件。" },
   } as const)[lang as "en" | "sw" | "zh"];
-  const path = `/${lang}/auctions/${auction.id}`;
   const login = `/${lang}/login?next=${encodeURIComponent(path)}`;
   const upcoming = auction.published && auction.startsAt > new Date();
   const reminded = user && upcoming ? await isSubscribed(user.id, auction.id) : false;
@@ -149,11 +157,11 @@ async function Details({ params }: { params: PageProps<"/[lang]/auctions/[id]">[
   );
 }
 
-export default function AuctionDetailsPage({ params }: PageProps<"/[lang]/auctions/[id]">) {
+export default function AuctionDetailsPage({ params, searchParams }: PageProps<"/[lang]/auctions/[id]">) {
   return (
     <section className="mx-auto max-w-5xl">
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}>
-        <Details params={params} />
+        <Details params={params} searchParams={searchParams} />
       </Suspense>
     </section>
   );

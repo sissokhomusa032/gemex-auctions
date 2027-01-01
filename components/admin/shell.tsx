@@ -11,6 +11,7 @@ const items: { path: string; label: string; icon: IconName }[] = [
   { path: "", label: "Dashboard", icon: "home" },
   { path: "/users", label: "User Management", icon: "attendees" },
   { path: "/auctions", label: "Auctions", icon: "auctions" },
+  { path: "/live-sessions", label: "Live sessions", icon: "live" },
   { path: "/winners", label: "Winners", icon: "check" },
   { path: "/analytics", label: "Analytics", icon: "analytics" },
 ];
