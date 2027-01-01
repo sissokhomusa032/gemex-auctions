@@ -11,18 +11,18 @@ import { sendLogged } from "./mail-log";
 const words = {
   en: {
     why: "You are receiving this because this address was used on GemEx Auctions.",
-    subject: "Welcome to GemEx Auctions", heading: "Welcome, {name}", body: "Thank you for creating your account. Here are the auctions coming up this week.",
-    none: "There are no auctions scheduled this week. We look forward to seeing you soon.", view: "View Auction", all: "Explore GemEx Auctions",
+    subject: "Welcome to GemEx Auctions", heading: "Welcome, {name}", body: "Thank you for creating your account. Here are our upcoming auctions.",
+    none: "There are no upcoming auctions yet. We look forward to seeing you soon.", view: "View Auction", all: "Explore GemEx Auctions", copy: "Copy code",
   },
   sw: {
     why: "Umepokea barua hii kwa sababu anwani hii imetumika kwenye GemEx Auctions.",
-    subject: "Karibu GemEx Auctions", heading: "Karibu, {name}", body: "Asante kwa kufungua akaunti. Hii ni minada inayokuja wiki hii.",
-    none: "Hakuna mnada uliopangwa wiki hii. Tunatarajia kukuona hivi karibuni.", view: "Angalia Mnada", all: "Tembelea GemEx Auctions",
+    subject: "Karibu GemEx Auctions", heading: "Karibu, {name}", body: "Asante kwa kufungua akaunti. Hii ni minada ijayo.",
+    none: "Bado hakuna mnada ujao. Tunatarajia kukuona hivi karibuni.", view: "Angalia Mnada", all: "Tembelea GemEx Auctions", copy: "Nakili namba",
   },
   zh: {
     why: "您收到此邮件，是因为该邮箱已在 GemEx Auctions 使用。",
-    subject: "欢迎加入 GemEx Auctions", heading: "欢迎您，{name}", body: "感谢您注册账户。以下是本周即将举行的拍卖。",
-    none: "本周暂无拍卖安排，期待很快与您相见。", view: "查看拍卖", all: "浏览 GemEx Auctions",
+    subject: "欢迎加入 GemEx Auctions", heading: "欢迎您，{name}", body: "感谢您注册账户。以下是即将举行的拍卖。",
+    none: "暂无即将举行的拍卖，期待很快与您相见。", view: "查看拍卖", all: "浏览 GemEx Auctions", copy: "复制验证码",
   },
 };
 
@@ -34,8 +34,10 @@ const row = (inner: string, top = 24) => `<tr><td class="pad" align="center" sty
 export function buildCodeEmail(input: { lang: string; subject: string; body: string; expiry: string; code: string }) {
   const lang = toLang(input.lang), base = appUrl();
   const code = `<p style="margin:0;padding:20px;background:${TINT};border-top:2px solid ${NAVY};border-bottom:2px solid ${NAVY};font:bold 36px/1.2 ${SANS};letter-spacing:10px;color:${NAVY}">${escape(input.code)}</p>`;
+  // Mail apps block scripts, so the icon opens a small page that copies. The code after # is never sent to the server.
+  const copy = `<a href="${escape(`${base}/api/copy-code?lang=${lang}#${input.code}`)}" title="${escape(words[lang].copy)}" aria-label="${escape(words[lang].copy)}" style="display:inline-block;padding:10px 16px;border:1px solid ${LINE};border-radius:6px;font-size:24px;text-decoration:none">&#128203;</a>`;
   const html = layout({ base, lang, why: words[lang].why, subject: input.subject, preheader: input.body,
-    content: row(title(input.subject) + para(input.body), 32) + row(code) + row(para(input.expiry, MUTED)) });
+    content: row(title(input.subject) + para(input.body), 32) + row(code) + row(copy, 12) + row(para(input.expiry, MUTED)) });
   return { subject: input.subject, html, text: `GemEx Auctions\n\n${input.body}\n\n${input.code}\n\n${input.expiry}` };
 }
 
@@ -45,8 +47,8 @@ export async function buildWelcomeEmail(language: string, name: string) {
     `SELECT a.id, a.title, a.location, a.starts_at,
        (SELECT MAX(m.id) FROM media m WHERE m.auction_id = a.id AND m.kind = 'banner' AND m.deleted_at IS NULL) AS banner_id
      FROM auctions a WHERE a.deleted_at IS NULL AND a.published_at IS NOT NULL
-       AND a.starts_at > UTC_TIMESTAMP() AND a.starts_at < UTC_TIMESTAMP() + INTERVAL 7 DAY
-     ORDER BY a.starts_at LIMIT 6`);
+       AND a.starts_at > UTC_TIMESTAMP()
+     ORDER BY a.starts_at DESC LIMIT 20`);
   const url = (id: number) => `${base}/${lang}/auctions/${id}`;
   const card = (a: RowDataPacket) =>
     `<div style="border:1px solid ${LINE};border-radius:6px;overflow:hidden;text-align:left">` +
