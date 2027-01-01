@@ -4,10 +4,16 @@
 .erp-badge.is-paused { border-color: transparent; background: color-mix(in srgb, var(--warning) 16%, var(--background)); color: var(--warning); }
 .erp-bid-ref { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .erp-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.erp-detail { display: grid; gap: 12px; }
-.erp-detail-grid { display: grid; gap: 10px 18px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); font-size: 14px; }
-.erp-detail-grid dt { font-size: 12px; font-weight: 600; color: var(--muted); }
-.erp-detail-grid dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.bid-box { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); }
+.bid-box h3 { font-size: 16px; font-weight: 700; }
+.bid-columns { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.bid-facts > div { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.bid-facts dt, .bid-amounts dt { color: var(--muted); }
+.bid-facts dd { font-weight: 600; overflow-wrap: anywhere; }
+.bid-amounts { display: flex; flex-wrap: wrap; gap: 12px 40px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.bid-amounts dd { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bid-amounts .is-this dd { font-size: 26px; }
+.bid-current td { background: color-mix(in srgb, var(--warning) 14%, var(--background)); }
 .erp-section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 16px; font-weight: 700; }
 .erp-lock { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .erp-card-count.erp-money { font-size: clamp(16px, 1.6vw, 24px); overflow-wrap: anywhere; }

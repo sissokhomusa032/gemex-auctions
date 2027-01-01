@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { BidDetailPage } from "@/components/admin/bid-detail";
 import { BidManagement } from "@/components/admin/bid-management";
 import { loading } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin";
@@ -17,16 +18,25 @@ async function Bids({ params, searchParams }: { params: Promise<{ lang: string }
   const filters = parseBidFilters(get);
   const detail = get("detail").slice(0, 40);
 
-  const [list, summary, live, indicators, options, mark, selected] = await Promise.all([
+  // One bid has its own page; the list filters stay in the URL so the way back keeps them.
+  if (detail) {
+    const back = new URLSearchParams(Object.keys(query)
+      .filter((name) => name !== "detail" && get(name))
+      .map((name) => [name, get(name)])).toString();
+    const [selected, mark] = await Promise.all([bidDetail(detail), changeMark()]);
+    return <BidDetailPage detail={selected} reference={detail} base={`/${lang}/admin/bids`} back={back} mark={mark} />;
+  }
+
+  const [list, summary, live, indicators, options, mark] = await Promise.all([
     listBids(filters), bidSummary(), liveRounds(), bidIndicators(),
-    bidFilterOptions(filters.auction, filters.lot), changeMark(), detail ? bidDetail(detail) : Promise.resolve(null),
+    bidFilterOptions(filters.auction, filters.lot), changeMark(),
   ]);
 
   return (
     <BidManagement lang={lang} rows={list.rows} total={list.total}
       filters={{ ...filters, page: list.page }} options={options}
       summary={summary} live={live} indicators={indicators}
-      sizes={PAGE_SIZES} defaultSize={DEFAULT_PAGE_SIZE} initialDetail={selected} mark={mark} />
+      sizes={PAGE_SIZES} defaultSize={DEFAULT_PAGE_SIZE} mark={mark} />
   );
 }
 

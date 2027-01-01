@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AuctioneerPicker, type Person } from "@/components/admin/auctioneer-picker";
 import { eastAfricaDate } from "@/components/admin/ui";
-import { Modal } from "@/components/auctioneer/auction-table";
 import { Icon } from "@/components/ui/icons";
-import type { BidDetail, BidFilters, BidRow, Indicator, LiveRounds } from "@/lib/admin-bids";
+import type { BidFilters, BidRow, Indicator, LiveRounds } from "@/lib/admin-bids";
 import { formatTzs, toCents, validAmount } from "@/lib/money";
 import "@/components/auctioneer/auction-table.css";
 import "@/components/admin/auction-list.css";
@@ -19,7 +18,7 @@ type Options = { auctions: Person[]; owners: Person[]; lots: { value: string; na
 type Props = {
   lang: string; rows: BidRow[]; total: number; filters: BidFilters; options: Options;
   summary: Summary; live: LiveRounds; indicators: Indicator[]; sizes: number[]; defaultSize: number;
-  initialDetail: BidDetail | null; mark: string;
+  mark: string;
 };
 
 const noAdvanced: Partial<BidFilters> = { auction: 0, owner: 0, lot: "", status: "", from: "", to: "", min: "", max: "" };
@@ -28,15 +27,6 @@ const stamp = (iso: string | null) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "—" : eastAfricaDate.format(d);
 };
-const reasonText = (reason: string | null) => ({
-  low: "Below the minimum permitted bid",
-  closed: "Bidding was not open",
-  moved: "Bidding had moved to another lot or round",
-  stale: "Bidding changed while the bid was being processed",
-  denied: "Bidder was not permitted to bid",
-  slow: "Too many bid attempts in a short time",
-  failed: "Could not be recorded",
-}[reason ?? ""] ?? reason ?? "—");
 
 function FilterPanel({ filters, options, onApply, onClear, onClose }: {
   filters: BidFilters; options: Options;
@@ -117,67 +107,8 @@ function FilterPanel({ filters, options, onApply, onClear, onClose }: {
   );
 }
 
-function BidDetails({ detail, onClose }: { detail: BidDetail | null; onClose: () => void }) {
-  const { bid, history } = detail ?? {};
-  return (
-    <Modal wide onClose={onClose}>
-      <div className="erp-detail">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold">Bid Details {bid ? `· ${bid.ref}` : ""}</h2>
-          <button type="button" className="erp-btn" onClick={onClose}>Close</button>
-        </div>
-        {!bid ? <p className="text-sm text-muted">Loading bid details…</p> : (
-          <>
-            <dl className="erp-detail-grid">
-              <div><dt>Bid reference</dt><dd>{bid.ref}</dd></div>
-              <div><dt>Status</dt><dd><span className={`erp-badge capitalize ${bid.status === "accepted" ? "is-published" : "is-rejected"}`}>{bid.status}</span></dd></div>
-              <div><dt>Auction</dt><dd>{bid.auction}</dd></div>
-              <div><dt>Auctioneer</dt><dd>{bid.auctioneer}</dd></div>
-              <div><dt>Lot</dt><dd>{bid.lotNumber === "—" ? bid.lot : `Lot ${bid.lotNumber}: ${bid.lot}`}</dd></div>
-              <div><dt>Bidder</dt><dd>{bid.bidder}</dd></div>
-              {bid.email && <div><dt>Email</dt><dd>{bid.email}</dd></div>}
-              {bid.phone && <div><dt>Phone</dt><dd>{bid.phone}</dd></div>}
-              <div><dt>Bid amount</dt><dd className="erp-money">{formatTzs(bid.amount)}</dd></div>
-              <div><dt>Previous highest bid</dt><dd className="erp-money">{formatTzs(bid.previous)}</dd></div>
-              <div><dt>Minimum permitted at submission</dt><dd className="erp-money">{formatTzs(bid.minimum)}</dd></div>
-              <div><dt>Submitted at (EAT)</dt><dd>{stamp(bid.at)}</dd></div>
-              <div><dt>Bidding round</dt><dd>#{bid.roundId} · {bid.roundStatus}{bid.outcome ? ` · ${bid.outcome}` : ""}</dd></div>
-              {bid.status === "rejected" && <div><dt>Rejection reason</dt><dd>{reasonText(bid.reason)}</dd></div>}
-              <div><dt>Confirmed auction winner</dt><dd>{bid.winner ? "Yes — confirmed winner for this lot" : "No — an accepted bid is not a confirmed winner"}</dd></div>
-            </dl>
-            <p className="erp-lock"><Icon name="key" className="size-4" />Read-only bidding ledger. Accepted bids cannot be edited or deleted here.</p>
-            <div className="erp-section-title">
-              <span>Related bidding history · Round #{bid.roundId}</span>
-              <span className="text-xs font-normal text-muted">Latest {history?.length ?? 0} recorded entries (EAT)</span>
-            </div>
-            {history && history.length ? (
-              <div className="erp-table-wrap live-scroll">
-                <table className="erp-table">
-                  <thead><tr><th>Reference</th><th>Bidder</th><th>Amount</th><th>Status</th><th>Time (EAT)</th><th>Reason</th></tr></thead>
-                  <tbody>
-                    {history.map((h) => (
-                      <tr key={h.ref}>
-                        <td className="erp-bid-ref">{h.ref}</td>
-                        <td>{h.bidder}</td>
-                        <td className="erp-money">{formatTzs(h.amount)}</td>
-                        <td><span className={`erp-badge capitalize ${h.status === "accepted" ? "is-published" : "is-rejected"}`}>{h.status}</span></td>
-                        <td>{stamp(h.at)}</td>
-                        <td>{h.status === "rejected" ? reasonText(h.reason) : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <p className="text-sm text-muted">No other entries recorded for this round.</p>}
-          </>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
 // Live changes arrive over the existing auction pub/sub channel; each change mark triggers a server refresh.
-function LiveUpdates({ mark }: { mark: string }) {
+export function LiveUpdates({ mark }: { mark: string }) {
   const router = useRouter();
   const seen = useRef(mark);
   useEffect(() => {
@@ -208,11 +139,9 @@ function LiveUpdates({ mark }: { mark: string }) {
   return null;
 }
 
-export function BidManagement({ lang, rows, total, filters, options, summary, live, indicators, sizes, defaultSize, initialDetail, mark }: Props) {
+export function BidManagement({ lang, rows, total, filters, options, summary, live, indicators, sizes, defaultSize, mark }: Props) {
   const router = useRouter();
   const [panel, setPanel] = useState(false);
-  const [detailRef, setDetailRef] = useState(initialDetail?.bid.ref ?? "");
-  const [detail, setDetail] = useState<BidDetail | null>(initialDetail);
   const search = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(filters);
@@ -224,13 +153,6 @@ export function BidManagement({ lang, rows, total, filters, options, summary, li
     latest.current = filters;
     if (search.current && document.activeElement !== search.current) search.current.value = filters.q;
   }, [filters]);
-  // Keeps the details dialog in step with the URL (including Back / Forward).
-  const [served, setServed] = useState(initialDetail);
-  if (served !== initialDetail) {
-    setServed(initialDetail);
-    setDetailRef(initialDetail?.bid.ref ?? "");
-    if (initialDetail) setDetail(initialDetail);
-  }
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const queryString = (f: BidFilters, detail = "") => {
@@ -240,29 +162,18 @@ export function BidManagement({ lang, rows, total, filters, options, summary, li
     if (detail) params.set("detail", detail);
     return params.toString();
   };
-  const go = (change: Partial<BidFilters>, keepPage = false, detail = "") => {
+  const go = (change: Partial<BidFilters>, keepPage = false) => {
     clearTimeout(timer.current);
     const next = { ...latest.current, q: search.current?.value.trim() ?? "", ...(keepPage ? {} : { page: 1 }), ...change };
     latest.current = next;
     if (search.current) search.current.value = next.q;
-    const q = queryString(next, detail);
+    const q = queryString(next);
     router.push(q ? `${base}?${q}` : base, { scroll: false });
   };
   const type = () => { clearTimeout(timer.current); timer.current = setTimeout(() => go({}), 400); };
   const openDetail = (ref: string) => {
-    setDetailRef(ref);
-    setDetail(null);
-    const q = queryString(latest.current, ref);
-    router.replace(q ? `${base}?${q}` : base, { scroll: false });
-    fetch(`/api/admin-bids?detail=${encodeURIComponent(ref)}`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((data: BidDetail | null) => { if (data?.bid.ref === ref) setDetail(data); })
-      .catch(() => setDetail(null));
-  };
-  const closeDetail = () => {
-    setDetailRef("");
-    setDetail(null);
-    go({}, true, "");
+    clearTimeout(timer.current);
+    router.push(`${base}?${queryString(latest.current, ref)}`);
   };
   const chips: [string, Partial<BidFilters>][] = [];
   if (filters.q) chips.push([`Search: ${filters.q}`, { q: "" }]);
@@ -510,7 +421,6 @@ export function BidManagement({ lang, rows, total, filters, options, summary, li
         <FilterPanel filters={filters} options={options} onClose={() => setPanel(false)}
           onApply={(next) => { setPanel(false); go(next); }} onClear={() => { setPanel(false); go({ ...noAdvanced, q: "" }); }} />
       )}
-      {detailRef && <BidDetails detail={detail} onClose={closeDetail} />}
     </div>
   );
 }
